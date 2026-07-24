@@ -1065,6 +1065,86 @@ describe('options app', () => {
     expect(getAllRequests(requests)).toHaveLength(1);
   });
 
+  it('preserves current rule edits when pointer-dragging profile scope rules', async () => {
+    const loadedOptions: Options = {
+      ...optionsFixture(),
+      '-profileScopes': {
+        site: true
+      },
+      '-profileScopeAssignments': {
+        containers: {},
+        rules: [
+          {
+            condition: {
+              conditionType: 'HostWildcardCondition',
+              pattern: '*.first.example'
+            },
+            profileName: 'proxy'
+          },
+          {
+            condition: {
+              conditionType: 'HostWildcardCondition',
+              pattern: '*.second.example'
+            },
+            profileName: 'pac'
+          }
+        ]
+      }
+    };
+    const {requests} = installBackground({
+      options: loadedOptions,
+      profileScopeCapabilities: {
+        container: false,
+        group: false,
+        site: true,
+        tab: false,
+        window: false
+      }
+    });
+    window.location.hash = '#/profileScope';
+
+    render(<OptionsApp />);
+
+    await screen.findByRole('heading', {name: 'Pages / Sites'});
+    const rulesTable = screen.getByRole('table');
+    const firstRule = within(rulesTable).getByDisplayValue('*.first.example').closest('tr') as HTMLTableRowElement;
+    const dragHandle = firstRule.querySelector('.profile-scope-rule-sort') as HTMLTableCellElement;
+    fireEvent.pointerDown(dragHandle, {
+      button: 0,
+      clientY: 0,
+      pointerId: 1,
+      pointerType: 'mouse'
+    });
+    await waitFor(() => expect(document.body.classList.contains('rule-editor-dragging-active')).toBe(true));
+
+    fireEvent.change(within(rulesTable).getByDisplayValue('*.second.example'), {
+      target: {
+        value: '*.updated.example'
+      }
+    });
+    fireEvent.pointerMove(window, {
+      clientY: 100,
+      pointerId: 1
+    });
+    fireEvent.pointerUp(window, {
+      clientY: 100,
+      pointerId: 1
+    });
+
+    await waitFor(() => {
+      const patterns = Array.from(rulesTable.querySelectorAll<HTMLInputElement>('.profile-scope-rule-row input[type="text"]')).map(
+        (input) => input.value
+      );
+      expect(patterns).toEqual(['*.updated.example', '*.first.example']);
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'Apply changes'}));
+
+    await waitFor(() => expect(window.onbeforeunload).toBeNull());
+    const assignments = optionPatchValue<{rules: Array<{condition: {pattern?: string}}>}>(firstPatch(requests), '-profileScopeAssignments');
+    expect(assignments?.rules.map((rule) => rule.condition.pattern)).toEqual(['*.updated.example', '*.first.example']);
+  });
+
   it('saves fixed profile proxy edits through the top-level apply flow', async () => {
     const loadedOptions = optionsFixture();
     const patchedOptions: Options = {

@@ -419,6 +419,7 @@ export function ProfileScopeSettingsPage({
   const rulesBodyRef = useRef<HTMLTableSectionElement>(null);
   const ruleDragRef = useRef<ProfileScopeRuleDrag | null>(null);
   const ruleDragTargetIndexRef = useRef<(clientY: number) => number>(() => 0);
+  const moveRuleRef = useRef<(fromIndex: number, toIndex: number) => void>(() => {});
   const profiles = useMemo(() => scopeAssignableProfilesForOptions(options).slice().sort(profileOrder), [options]);
   const conditionTypeGroups = useMemo(
     () => groupedConditionTypes(profileScopeConditionTypes(assignments.rules, Number(options['-showConditionTypes']) || 0)),
@@ -464,7 +465,7 @@ export function ProfileScopeSettingsPage({
       event.preventDefault();
       updateRuleDrag(null);
       if (current.startIndex !== current.targetIndex) {
-        moveRule(current.startIndex, current.targetIndex);
+        moveRuleRef.current(current.startIndex, current.targetIndex);
       }
     };
     const cancelDrag = (event: PointerEvent) => {
@@ -575,6 +576,7 @@ export function ProfileScopeSettingsPage({
       nextAssignments.rules.splice(toIndex, 0, rule);
     });
   }
+  moveRuleRef.current = moveRule;
 
   function updateRuleNote(index: number, note: string) {
     editRule(index, (rule) => {
