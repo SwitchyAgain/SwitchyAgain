@@ -137,7 +137,7 @@ async function readWebExtensionUuids(driver) {
 
 async function waitForExtensionUuid(driver, extensionIds) {
   const deadline = Date.now() + 10000;
-  let uuids = {};
+  let uuids;
   do {
     uuids = await readWebExtensionUuids(driver);
     for (const extensionId of extensionIds) {

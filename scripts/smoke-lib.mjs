@@ -341,7 +341,7 @@ export function loadPackage(packageName, packagePath = packageName, helpText = '
       } catch (_innerError) {}
     }
     const hint = helpText ? ` ${helpText}` : '';
-    throw new Error(`${packagePath} is unavailable.${hint}`);
+    throw new Error(`${packagePath} is unavailable.${hint}`, {cause: error});
   }
 }
 

@@ -37,11 +37,11 @@
     "typecheck": "npm run check:build-assumptions && npm run typecheck --workspace @switchyagain/proxy-engine && npm run typecheck --workspace @switchyagain/extension-runtime && npm run typecheck --workspace @switchyagain/web-ui && npm run typecheck --workspace @switchyagain/browser-extension"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^25.9.2",
     "archiver": "^8.0.0",
     "esbuild": "^0.28.0",
-    "eslint": "^9.39.4",
+    "eslint": "^10.7.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.6.0",
     "prettier": "^3.8.4",

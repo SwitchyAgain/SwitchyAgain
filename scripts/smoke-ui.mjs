@@ -162,7 +162,7 @@ async function expectSelectorWithSnapshot(page, selector, label) {
     const snapshot = await pageSnapshot(page).catch((snapshotError) => ({
       snapshotError: snapshotError?.message || String(snapshotError)
     }));
-    throw new Error(`${error.message}\n${JSON.stringify(snapshot, null, 2)}`);
+    throw new Error(`${error.message}\n${JSON.stringify(snapshot, null, 2)}`, {cause: error});
   }
 }
 
