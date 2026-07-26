@@ -449,13 +449,13 @@ type BackgroundExtensionRuntime = {
   let drawError: unknown = null;
 
   const profileScopeMarkerColors: Record<ProfileScopeMarker, string> = {
-    tab: '#3d8bfd',
-    group: '#0f766e',
-    container: '#8f6ed5',
-    page: '#d97706',
-    site: '#2563eb',
+    tab: '#6ea8fe',
+    group: '#20a5b8',
+    container: '#d97706',
+    page: '#be185d',
+    site: '#c24141',
     normal: '#38a169',
-    private: '#c47f17'
+    private: '#8f6ed5'
   };
 
   function drawProfileScopeMarker(ctx: DrawingContext, marker: ProfileScopeMarker) {

@@ -27,16 +27,16 @@
   --sa-popup-scope-tab-border: #6ea8fe;
   --sa-popup-scope-group-bg: #e6f6f8;
   --sa-popup-scope-group-border: #20a5b8;
-  --sa-popup-scope-container-bg: #f1ecff;
-  --sa-popup-scope-container-border: #8f6ed5;
-  --sa-popup-scope-page-bg: #fff4e5;
-  --sa-popup-scope-page-border: #d97706;
+  --sa-popup-scope-container-bg: #fff4e5;
+  --sa-popup-scope-container-border: #d97706;
+  --sa-popup-scope-page-bg: #fce7f3;
+  --sa-popup-scope-page-border: #be185d;
   --sa-popup-scope-site-bg: #fdecec;
   --sa-popup-scope-site-border: #c24141;
   --sa-popup-scope-window-bg: #e9f7f2;
   --sa-popup-scope-window-border: #38a169;
-  --sa-popup-scope-private-bg: #fce7f3;
-  --sa-popup-scope-private-border: #be185d;
+  --sa-popup-scope-private-bg: #f1ecff;
+  --sa-popup-scope-private-border: #8f6ed5;
 }
 
 :root.theme-dark {
@@ -58,16 +58,16 @@
   --sa-popup-scope-tab-border: #6ea8fe;
   --sa-popup-scope-group-bg: #07353d;
   --sa-popup-scope-group-border: #36c2d7;
-  --sa-popup-scope-container-bg: #2f244b;
-  --sa-popup-scope-container-border: #a98eda;
-  --sa-popup-scope-page-bg: #3d2b13;
-  --sa-popup-scope-page-border: #f59e0b;
+  --sa-popup-scope-container-bg: #3d2b13;
+  --sa-popup-scope-container-border: #f59e0b;
+  --sa-popup-scope-page-bg: #4a1830;
+  --sa-popup-scope-page-border: #f472b6;
   --sa-popup-scope-site-bg: #421f24;
   --sa-popup-scope-site-border: #f87171;
   --sa-popup-scope-window-bg: #12372a;
   --sa-popup-scope-window-border: #52b788;
-  --sa-popup-scope-private-bg: #4a1830;
-  --sa-popup-scope-private-border: #f472b6;
+  --sa-popup-scope-private-bg: #2f244b;
+  --sa-popup-scope-private-border: #a98eda;
 }
 
 html,
