@@ -764,6 +764,16 @@ export function UiSettings({
             <span> {message('options_showProxyExceptionsBypassListSections', 'Show bypass list sections in Proxy Exceptions.')}</span>
           </label>
         </div>
+        <div className="checkbox">
+          <label>
+            <input
+              type="checkbox"
+              checked={Boolean(draftOptions['-profileScopeBadge'])}
+              onChange={(event) => updateOption('-profileScopeBadge', event.currentTarget.checked)}
+            />
+            <span> {message('options_profileScopeBadge', 'Show active Profile Scope as a badge on the extension icon.')}</span>
+          </label>
+        </div>
       </section>
 
       <section className="settings-group">

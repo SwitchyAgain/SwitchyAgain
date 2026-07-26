@@ -134,6 +134,7 @@ interface ChromeActionApi {
   getBadgeText?(details: Record<string, unknown>, callback: (text: string) => void): void;
   setBadgeBackgroundColor(details: Record<string, unknown>, callback?: (...args: unknown[]) => void): void;
   setBadgeText(details: Record<string, unknown>, callback?: (...args: unknown[]) => void): void;
+  setBadgeTextColor?(details: Record<string, unknown>): unknown;
   setIcon?(details: Record<string, unknown>, callback?: (...args: unknown[]) => void): void;
   setPopup?(details: Record<string, unknown>, callback?: (...args: unknown[]) => void): void;
   setTitle(details: Record<string, unknown>, callback?: (...args: unknown[]) => void): void;
@@ -352,6 +353,7 @@ interface RuntimeOptionsState {
 interface RuntimeOptionsData extends Record<string, unknown> {
   '-enableQuickSwitch'?: boolean;
   '-networkRequestIgnoreList'?: string[];
+  '-profileScopeBadge'?: boolean;
   '-profileScopeAssignments'?: {
     containers?: Record<string, string>;
     normalDefaultProfileName?: string;
@@ -386,6 +388,7 @@ interface RuntimeOptionsBase {
   _setAvailableProfiles(): Promise<unknown>;
   _setOptions(changes: Record<string, unknown>): Promise<unknown>;
   _state: RuntimeOptionsState;
+  badgeStateChanged(): unknown;
   fallbackProfileName: string;
   log: {
     error(...args: unknown[]): void;

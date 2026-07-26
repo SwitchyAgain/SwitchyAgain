@@ -1116,6 +1116,9 @@ class Options {
       if (changes['-enableQuickSwitch'] != null || quickSwitchProfiles != null) {
         this.reloadQuickSwitch();
       }
+      if (changes['-profileScopeBadge'] != null) {
+        this.badgeStateChanged();
+      }
       if (changes['-downloadInterval'] != null) {
         this.schedule('updateProfile', this._options['-downloadInterval'], () => {
           return this.updateProfile();
@@ -1123,6 +1126,7 @@ class Options {
       }
       if (
         changes['-monitorWebRequests'] != null ||
+        changes['-profileScopeBadge'] != null ||
         changes['-routeInfoEnabled'] != null ||
         changes['-routeInfoRequestDetailsEnabled'] != null ||
         changes === this._options
@@ -1442,6 +1446,10 @@ class Options {
    */
 
   currentProfileChanged(reason?: unknown): unknown {
+    return null;
+  }
+
+  badgeStateChanged(): unknown {
     return null;
   }
 

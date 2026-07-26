@@ -197,11 +197,13 @@ type BackgroundState = {
 type BackgroundTabBadge = {
   color: string;
   text: string;
+  textColor?: string;
 };
 
 type BackgroundTabs = {
   processTab(tab: ChromeTab): unknown;
-  resetAll(details: {icon: BackgroundIcon | null; shortTitle: string; title: string}): unknown;
+  refreshAll(badge?: BackgroundTabBadge | null): unknown;
+  resetAll(details: {badge?: BackgroundTabBadge | null; icon: BackgroundIcon | null; shortTitle: string; title: string}): unknown;
   setTabBadge(tab: ChromeTab, badge: BackgroundTabBadge): unknown;
   watch(): unknown;
 };
@@ -213,9 +215,11 @@ type BackgroundProxyImpl = {
 };
 
 type BackgroundOptions = BackgroundOptionMethods & {
+  badgeStateChanged: () => unknown;
   sync?: BackgroundSync;
   currentProfileChanged: (reason?: string) => unknown;
   clearBadge(): unknown;
+  currentBadge(): BackgroundTabBadge | null;
   currentProfile(): BackgroundProfile | null | undefined;
   externalApi: BackgroundExternalApi;
   explainRequest(args: unknown): Promise<unknown>;
@@ -277,6 +281,7 @@ type BackgroundProfile = Record<string, unknown> & {
 };
 
 type BackgroundActionInfo = {
+  badge?: BackgroundTabBadge | null;
   icon: BackgroundIcon | null;
   profileColor?: string;
   resultColor?: string;
@@ -457,6 +462,34 @@ type BackgroundExtensionRuntime = {
     normal: '#38a169',
     private: '#8f6ed5'
   };
+
+  const profileScopeBadgeLetters: Record<ProfileScopeMarker, string> = {
+    tab: 'T',
+    group: 'G',
+    container: 'C',
+    page: 'P',
+    site: 'S',
+    normal: 'N',
+    private: 'I'
+  };
+
+  function profileScopeBadge(marker?: ProfileScopeMarker): BackgroundTabBadge | null | undefined {
+    if (options._options['-profileScopeBadge'] !== true) {
+      return undefined;
+    }
+    const specialBadge = options.currentBadge();
+    if (specialBadge) {
+      return specialBadge;
+    }
+    if (!marker) {
+      return null;
+    }
+    return {
+      color: profileScopeMarkerColors[marker],
+      text: profileScopeBadgeLetters[marker],
+      textColor: '#fff'
+    };
+  }
 
   function drawProfileScopeMarker(ctx: DrawingContext, marker: ProfileScopeMarker) {
     ctx.globalCompositeOperation = 'source-over';
@@ -1142,6 +1175,7 @@ type BackgroundExtensionRuntime = {
         const profileScope = arg.profileScope;
         const results = arg.results;
         const scopeMarker = arg.scopeMarker;
+        const iconScopeMarker = options._options['-profileScopeBadge'] === true ? undefined : scopeMarker;
         let current =
           scopeMarker && profileScope.effectiveProfileName
             ? options.profile(profileScope.effectiveProfileName)
@@ -1227,19 +1261,20 @@ type BackgroundExtensionRuntime = {
           profileColor = profile.color;
         } else if (profile.name === current.name && (scopeMarker ? staticProfile(current) : options.isCurrentProfileStatic())) {
           resultColor = profileColor = profile.color;
-          icon = drawIcon(profile.color, undefined, scopeMarker);
+          icon = drawIcon(profile.color, undefined, iconScopeMarker);
         } else {
           resultColor = profile.color;
           profileColor = current.color;
         }
         if (icon == null) {
-          icon = drawIcon(resultColor, profileColor, scopeMarker);
+          icon = drawIcon(resultColor, profileColor, iconScopeMarker);
         }
         let shortTitle = 'Again: ' + currentName;
         if (profile.name !== currentName) {
           shortTitle += ' => ' + profile.name;
         }
         return {
+          badge: profileScopeBadge(scopeMarker),
           title: chrome.i18n.getMessage('toolbarIconTooltip_withResult', [currentName, dispName(profile.name), details]),
           shortTitle,
           icon,
@@ -1777,6 +1812,10 @@ type BackgroundExtensionRuntime = {
 
   tabs.watch();
 
+  options.badgeStateChanged = () => {
+    return tabs.refreshAll(profileScopeBadge());
+  };
+
   options.setProxyNotControllable(null);
 
   let timeout: ReturnType<typeof setTimeout> | null = null;
@@ -1868,6 +1907,7 @@ type BackgroundExtensionRuntime = {
       icon = drawIcon(stringOrUndefined(options.profile('direct').color), current.color);
     }
     return tabs.resetAll({
+      badge: profileScopeBadge(),
       icon: icon,
       title: title,
       shortTitle: shortTitle

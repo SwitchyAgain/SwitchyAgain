@@ -786,6 +786,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
   fetchUrl: typeof fetchUrl;
   declare proxyImpl: ProxyImplInstance;
   private _alarms: Record<string, () => void> | null;
+  private _badge: BadgeOptions | null;
   private _badgeTitle: string | null;
   private _monitorWebRequests: boolean;
   private _proxyNotControllable: string | null;
@@ -820,6 +821,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
     super(...args);
     this.fetchUrl = fetchUrl;
     this._proxyNotControllable = null;
+    this._badge = null;
     this._badgeTitle = null;
     this._quickSwitchInit = false;
     this._quickSwitchHandlerReady = false;
@@ -3135,6 +3137,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
             color: '#49afcd'
           };
     }
+    this._badge = options;
     chrome.action.setBadgeText(
       {
         text: options.text
@@ -3149,14 +3152,21 @@ class ChromeOptions extends ExtensionRuntime.Options {
     );
     if (options.title) {
       this._badgeTitle = options.title;
-      return chrome.action.setTitle(
+      const result = chrome.action.setTitle(
         {
           title: options.title
         },
         ignoreChromeLastError
       );
+      this.badgeStateChanged();
+      return result;
     }
     this._badgeTitle = null;
+    this.badgeStateChanged();
+  }
+
+  currentBadge() {
+    return this._badge;
   }
 
   clearBadge() {
@@ -3169,6 +3179,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
     if (this._proxyNotControllable) {
       this.setBadge();
     } else {
+      this._badge = null;
       const api = chrome.action;
       if (typeof api.setBadgeText === 'function') {
         api.setBadgeText(
@@ -3178,6 +3189,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
           ignoreChromeLastError
         );
       }
+      this.badgeStateChanged();
     }
   }
 
@@ -3284,6 +3296,10 @@ class ChromeOptions extends ExtensionRuntime.Options {
   }
 
   private updateFailedRequestBadge(tabId: number, info: TabRequestInfo, errorCount: number) {
+    if (this._options['-profileScopeBadge'] === true) {
+      info.badgeSet = false;
+      return;
+    }
     if (!isFailedRequestDetectionEnabled(this._options) || errorCount <= 0) {
       this.clearFailedRequestBadge(tabId, info);
       return;

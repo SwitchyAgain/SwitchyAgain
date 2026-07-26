@@ -106,6 +106,7 @@ export type OptionsData = {
   '-profileActionMenuOptions'?: ProfileActionMenuOptions;
   '-profileGroups'?: ProfileGroup[];
   '-profileGroupsEnabled'?: boolean;
+  '-profileScopeBadge'?: boolean;
   '-profileScopeAssignments'?: {
     containers?: Record<string, string>;
     normalDefaultProfileName?: string;

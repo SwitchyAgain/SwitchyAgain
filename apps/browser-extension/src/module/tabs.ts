@@ -1,6 +1,7 @@
 type ActionIcon = Record<string | number, ImageData>;
 
 type TabAction = {
+  badge?: TabBadge | null;
   icon?: ActionIcon;
   shortTitle?: string;
   title: string;
@@ -9,6 +10,7 @@ type TabAction = {
 type TabBadge = {
   color: string;
   text: string;
+  textColor?: string;
 };
 
 type TabChangeInfo = {
@@ -23,6 +25,7 @@ export function tabUrl(tab?: Pick<ChromeTab, 'pendingUrl' | 'url'> | null) {
 class ChromeTabs {
   actionForUrl: (tab: ChromeTab, url: string) => Promise<TabAction | null | undefined>;
   private _badgeTab: Record<number, boolean> | null;
+  private _badgeTextColorTab: Record<number, boolean> | null;
   private _defaultAction: TabAction | null;
   private _dirtyTabs: Record<number, number>;
 
@@ -31,6 +34,7 @@ class ChromeTabs {
     this._dirtyTabs = {};
     this._defaultAction = null;
     this._badgeTab = null;
+    this._badgeTextColorTab = null;
   }
 
   ignoreError() {
@@ -53,6 +57,7 @@ class ChromeTabs {
 
   resetAll(action: TabAction) {
     this._defaultAction = action;
+    this.clearTabBadges();
     chrome.tabs.query({}, (tabs: ChromeTab[]) => {
       this._dirtyTabs = {};
       tabs.forEach((tab) => {
@@ -93,26 +98,10 @@ class ChromeTabs {
   }
 
   processTab(tab: ChromeTab) {
-    if (this._badgeTab) {
-      for (const id of Object.keys(this._badgeTab)) {
-        try {
-          const api = chrome.action;
-          if (typeof api.setBadgeText === 'function') {
-            api.setBadgeText(
-              {
-                text: '',
-                tabId: Number(id)
-              },
-              this.ignoreError
-            );
-          }
-        } catch (error) {}
-        this._badgeTab = null;
-      }
-    }
     const url = tabUrl(tab);
     if (url == null || url.indexOf('chrome') === 0) {
       if (this._defaultAction) {
+        this.updateTabBadge(tab, this._defaultAction.badge);
         chrome.action.setTitle(
           {
             title: this._defaultAction.title,
@@ -126,9 +115,11 @@ class ChromeTabs {
     }
     return this.actionForUrl(tab, url).then((action) => {
       if (!action) {
+        this.updateTabBadge(tab, this._defaultAction?.badge);
         this.clearIcon(tab.id);
         return;
       }
+      this.updateTabBadge(tab, action.badge);
       this.setIcon(action.icon, tab.id);
       if (chrome.action.setPopup != null) {
         return chrome.action.setTitle(
@@ -169,7 +160,7 @@ class ChromeTabs {
     }
     const apiForColor = chrome.action;
     if (typeof apiForColor.setBadgeBackgroundColor === 'function') {
-      return apiForColor.setBadgeBackgroundColor(
+      apiForColor.setBadgeBackgroundColor(
         {
           color: badge.color,
           tabId: tab.id
@@ -177,6 +168,100 @@ class ChromeTabs {
         this.ignoreError
       );
     }
+    this.setTabBadgeTextColor(tab.id, badge.textColor);
+  }
+
+  updateTabBadge(tab: ChromeTab, badge?: TabBadge | null) {
+    if (tab.id == null || badge === undefined) {
+      return;
+    }
+    if (badge) {
+      return this.setTabBadge(tab, badge);
+    }
+    if (this._badgeTab) {
+      delete this._badgeTab[tab.id];
+    }
+    this.setTabBadgeTextColor(tab.id);
+    const api = chrome.action;
+    if (typeof api.setBadgeText === 'function') {
+      return api.setBadgeText(
+        {
+          text: '',
+          tabId: tab.id
+        },
+        this.ignoreError
+      );
+    }
+  }
+
+  clearTabBadges() {
+    const api = chrome.action;
+    if (this._badgeTab) {
+      for (const id of Object.keys(this._badgeTab)) {
+        if (typeof api.setBadgeText === 'function') {
+          api.setBadgeText(
+            {
+              text: '',
+              tabId: Number(id)
+            },
+            this.ignoreError
+          );
+        }
+      }
+      this._badgeTab = null;
+    }
+    if (this._badgeTextColorTab) {
+      for (const id of Object.keys(this._badgeTextColorTab)) {
+        this.setBadgeTextColor({color: null, tabId: Number(id)});
+      }
+      this._badgeTextColorTab = null;
+    }
+  }
+
+  refreshAll(badge?: TabBadge | null) {
+    if (!this._defaultAction) {
+      return;
+    }
+    this._defaultAction = {...this._defaultAction, badge};
+    this.clearTabBadges();
+    chrome.tabs.query({}, (tabs: ChromeTab[]) => {
+      this._dirtyTabs = {};
+      tabs.forEach((tab) => {
+        if (tab.id == null) {
+          return;
+        }
+        this._dirtyTabs[tab.id] = tab.id;
+        if (tab.active) {
+          return this.onUpdated(tab.id, {}, tab);
+        }
+      });
+    });
+  }
+
+  setTabBadgeTextColor(tabId: number, color?: string) {
+    const hasCustomColor = this._badgeTextColorTab?.[tabId] === true;
+    if (!color && !hasCustomColor) {
+      return;
+    }
+    if (color) {
+      if (!this._badgeTextColorTab) {
+        this._badgeTextColorTab = {};
+      }
+      this._badgeTextColorTab[tabId] = true;
+    } else if (this._badgeTextColorTab) {
+      delete this._badgeTextColorTab[tabId];
+    }
+    this.setBadgeTextColor({color: color || null, tabId});
+  }
+
+  setBadgeTextColor(details: Record<string, unknown>) {
+    const api = chrome.action;
+    if (typeof api.setBadgeTextColor !== 'function') {
+      return;
+    }
+    try {
+      Promise.resolve(api.setBadgeTextColor(details)).catch(() => undefined);
+    } catch (_error) {}
   }
 
   setIcon(icon?: ActionIcon, tabId?: number) {
