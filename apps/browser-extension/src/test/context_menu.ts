@@ -135,6 +135,73 @@ describe('context menu refresh queue', () => {
 });
 
 describe('profile switch context menu refreshes', () => {
+  it('rebuilds menus left by an earlier background instance', async () => {
+    vi.resetModules();
+    const chromeApi = createChrome();
+    const activeIds = new Set(['switchProfile', 'switchProfile:0']);
+    const createIds: string[] = [];
+    const duplicateIds: string[] = [];
+    const removedIds: string[] = [];
+
+    chromeApi.contextMenus.create.mockImplementation((properties: Record<string, unknown>, callback?: () => void) => {
+      const id = String(properties.id);
+      createIds.push(id);
+      if (activeIds.has(id)) {
+        duplicateIds.push(id);
+        chromeApi.runtime.lastError = {message: `duplicate id ${id}`};
+      } else {
+        activeIds.add(id);
+        chromeApi.runtime.lastError = undefined;
+      }
+      callback?.();
+      chromeApi.runtime.lastError = undefined;
+    });
+    chromeApi.contextMenus.remove.mockImplementation((id: string, callback?: () => void) => {
+      removedIds.push(id);
+      for (const activeId of activeIds) {
+        if (activeId === id || activeId.startsWith(`${id}:`)) {
+          activeIds.delete(activeId);
+        }
+      }
+      callback?.();
+    });
+    vi.stubGlobal('chrome', chromeApi);
+
+    const [{default: ChromeOptions}, {ContextMenuRefreshQueue}] = await Promise.all([
+      import('../module/options'),
+      import('../module/context_menu')
+    ]);
+    const options = Object.create(ChromeOptions.prototype) as Record<string, any>;
+    options._currentProfileName = 'proxy';
+    options._linkProfileContextMenuClickReady = true;
+    options._options = {
+      '-contextMenuOptions': {switchProfile: true},
+      '-profileGroups': [],
+      '-profileGroupsEnabled': false,
+      '+proxy': {
+        color: '#99ccee',
+        name: 'proxy',
+        profileType: 'FixedProfile'
+      }
+    };
+    options._switchProfileContextMenuProfiles = {};
+    options._switchProfileContextMenuRefreshQueue = new ContextMenuRefreshQueue();
+    options._switchProfileContextMenuRefreshToken = 0;
+    options.log = {
+      error: vi.fn(),
+      log: vi.fn()
+    };
+    options.proxyImpl = {features: []};
+
+    await options.updateSwitchProfileContextMenu();
+
+    assert.deepEqual(removedIds, ['switchProfile']);
+    assert.deepEqual(duplicateIds, []);
+    assert.equal(createIds[0], 'switchProfile');
+    assert.equal(createIds.includes('switchProfile:0'), true);
+    assert.equal(new Set(createIds).size, createIds.length);
+  });
+
   it('does not create duplicate IDs when refreshes overlap', async () => {
     vi.resetModules();
     const chromeApi = createChrome();
@@ -157,7 +224,11 @@ describe('profile switch context menu refreshes', () => {
       chromeApi.runtime.lastError = undefined;
     });
     chromeApi.contextMenus.remove.mockImplementation((id: string, callback?: () => void) => {
-      pendingRemovals.push({callback, id});
+      if (activeIds.has(id)) {
+        pendingRemovals.push({callback, id});
+      } else {
+        callback?.();
+      }
     });
     vi.stubGlobal('chrome', chromeApi);
 
@@ -178,7 +249,6 @@ describe('profile switch context menu refreshes', () => {
         profileType: 'FixedProfile'
       }
     };
-    options._switchProfileContextMenuIds = ['switchProfile'];
     options._switchProfileContextMenuProfiles = {};
     options._switchProfileContextMenuRefreshQueue = new ContextMenuRefreshQueue();
     options._switchProfileContextMenuRefreshToken = 0;

@@ -35,6 +35,15 @@ const CLEAR_NORMAL_WINDOW_PROFILE_CONTEXT_MENU_ID = `${NORMAL_WINDOW_PROFILE_CON
 const PRIVATE_WINDOW_PROFILE_CONTEXT_MENU_ROOT_ID = 'useProfileForPrivateWindows';
 const PRIVATE_WINDOW_PROFILE_CONTEXT_MENU_ITEM_PREFIX = `${PRIVATE_WINDOW_PROFILE_CONTEXT_MENU_ROOT_ID}:`;
 const CLEAR_PRIVATE_WINDOW_PROFILE_CONTEXT_MENU_ID = `${PRIVATE_WINDOW_PROFILE_CONTEXT_MENU_ROOT_ID}:clear`;
+const PROFILE_SCOPE_CONTEXT_MENU_ROOT_IDS = [
+  TAB_PROFILE_CONTEXT_MENU_ROOT_ID,
+  GROUP_PROFILE_CONTEXT_MENU_ROOT_ID,
+  CONTAINER_PROFILE_CONTEXT_MENU_ROOT_ID,
+  PAGE_PROFILE_CONTEXT_MENU_ROOT_ID,
+  SITE_PROFILE_CONTEXT_MENU_ROOT_ID,
+  NORMAL_WINDOW_PROFILE_CONTEXT_MENU_ROOT_ID,
+  PRIVATE_WINDOW_PROFILE_CONTEXT_MENU_ROOT_ID
+];
 const TAB_GROUP_ID_NONE = -1;
 const WEB_LINK_PATTERNS = ['http://*/*', 'https://*/*'];
 const ROUTE_INFO_ENABLED_KEY = '-routeInfoEnabled';
@@ -796,11 +805,9 @@ class ChromeOptions extends ExtensionRuntime.Options {
   private _quickSwitchHandlerReady: boolean;
   private _quickSwitchInit: boolean;
   private _linkProfileContextMenuClickReady: boolean;
-  private _linkProfileContextMenuIds: string[];
   private _linkProfileContextMenuSelections: Record<string, LinkProfileContextMenuSelection>;
   private _linkProfileContextMenuRefreshQueue: ContextMenuRefreshQueue;
   private _linkProfileContextMenuRefreshToken: number;
-  private _switchProfileContextMenuIds: string[];
   private _switchProfileContextMenuProfiles: Record<string, string>;
   private _switchProfileContextMenuRefreshQueue: ContextMenuRefreshQueue;
   private _switchProfileContextMenuRefreshToken: number;
@@ -827,13 +834,11 @@ class ChromeOptions extends ExtensionRuntime.Options {
     this._quickSwitchHandlerReady = false;
     this._quickSwitchCanEnable = false;
     this._linkProfileContextMenuClickReady = false;
-    this._linkProfileContextMenuIds = [];
     this._linkProfileContextMenuSelections = {};
     this._linkProfileContextMenuRefreshQueue = new ContextMenuRefreshQueue((error) => {
       this.log.error('Refreshing link profile context menu failed.', error);
     });
     this._linkProfileContextMenuRefreshToken = 0;
-    this._switchProfileContextMenuIds = [];
     this._switchProfileContextMenuProfiles = {};
     this._switchProfileContextMenuRefreshQueue = new ContextMenuRefreshQueue((error) => {
       this.log.error('Refreshing switch profile context menu failed.', error);
@@ -1568,14 +1573,11 @@ class ChromeOptions extends ExtensionRuntime.Options {
       const contextMenuOptions = this.contextMenuOptions();
       const roots = LINK_PROFILE_CONTEXT_MENU_ROOTS.filter((root) => contextMenuOptions[root.optionKey]);
       const profiles = roots.length ? this.linkProfileContextMenuProfiles() : [];
-      const oldIds = this._linkProfileContextMenuIds;
-      this._linkProfileContextMenuIds = [];
       this._linkProfileContextMenuSelections = {};
-      await this.removeContextMenuItems(oldIds);
+      await this.removeContextMenuItems(LINK_PROFILE_CONTEXT_MENU_ROOTS.map((root) => root.id));
       if (token !== this._linkProfileContextMenuRefreshToken || profiles.length === 0) {
         return;
       }
-      const nextIds: string[] = [];
       const nextSelections: Record<string, LinkProfileContextMenuSelection> = {};
       const creations: Promise<void>[] = [];
       const useIcons = this.contextMenuItemIconsSupported();
@@ -1589,10 +1591,8 @@ class ChromeOptions extends ExtensionRuntime.Options {
             targetUrlPatterns: WEB_LINK_PATTERNS
           })
         );
-        nextIds.push(root.id);
         profileGroups.visible.forEach((profile, index) => {
           const id = `${root.itemPrefix}${index}`;
-          nextIds.push(id);
           nextSelections[id] = {
             profileName: profile.name,
             target: root.target
@@ -1611,7 +1611,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
         profileGroups.groups.forEach((group, groupIndex) => {
           const groupRootId = `${root.id}:group:${groupIndex}`;
           const groupItemPrefix = `${root.itemPrefix}group:${groupIndex}:`;
-          nextIds.push(groupRootId);
           creations.push(
             this.createContextMenuItem({
               id: groupRootId,
@@ -1623,7 +1622,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
           );
           group.profiles.forEach((profile, index) => {
             const id = `${groupItemPrefix}${index}`;
-            nextIds.push(id);
             nextSelections[id] = {
               profileName: profile.name,
               target: root.target
@@ -1643,7 +1641,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
         if (profileGroups.hidden.length > 0) {
           const hiddenRootId = `${root.id}:hidden`;
           const hiddenItemPrefix = `${root.itemPrefix}hidden:`;
-          nextIds.push(hiddenRootId);
           creations.push(
             this.createContextMenuItem({
               id: hiddenRootId,
@@ -1655,7 +1652,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
           );
           profileGroups.hidden.forEach((profile, index) => {
             const id = `${hiddenItemPrefix}${index}`;
-            nextIds.push(id);
             nextSelections[id] = {
               profileName: profile.name,
               target: root.target
@@ -1673,7 +1669,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
           });
         }
       }
-      this._linkProfileContextMenuIds = nextIds;
       this._linkProfileContextMenuSelections = nextSelections;
       await Promise.all(creations);
     });
@@ -1688,10 +1683,8 @@ class ChromeOptions extends ExtensionRuntime.Options {
     const token = ++this._switchProfileContextMenuRefreshToken;
     return this._switchProfileContextMenuRefreshQueue.request(async () => {
       const profiles = this.switchProfileContextMenuProfiles();
-      const oldIds = this._switchProfileContextMenuIds;
-      this._switchProfileContextMenuIds = [];
       this._switchProfileContextMenuProfiles = {};
-      await this.removeContextMenuItems(oldIds);
+      await this.removeContextMenuItems([SWITCH_PROFILE_CONTEXT_MENU_ROOT_ID]);
       if (token !== this._switchProfileContextMenuRefreshToken || profiles.length === 0) {
         return;
       }
@@ -1704,14 +1697,12 @@ class ChromeOptions extends ExtensionRuntime.Options {
           documentUrlPatterns: WEB_LINK_PATTERNS
         })
       );
-      const nextIds = [SWITCH_PROFILE_CONTEXT_MENU_ROOT_ID];
       const nextProfiles: Record<string, string> = {};
       const useIcons = this.contextMenuItemIconsSupported();
       const profileGroups = this.splitContextMenuProfiles(profiles, this._currentProfileName);
       profileGroups.visible.forEach((profile, index) => {
         const id = `${SWITCH_PROFILE_CONTEXT_MENU_ITEM_PREFIX}${index}`;
         const checked = profile.name === this._currentProfileName;
-        nextIds.push(id);
         nextProfiles[id] = profile.name;
         creations.push(
           this.createContextMenuProfileItem({
@@ -1730,7 +1721,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
       const activeGroupedProfile = activeGroup?.profiles.find((profile) => profile.name === this._currentProfileName);
       if (activeGroup && activeGroupedProfile) {
         const id = `${SWITCH_PROFILE_CONTEXT_MENU_ROOT_ID}:groupedCurrent`;
-        nextIds.push(id);
         nextProfiles[id] = activeGroupedProfile.name;
         creations.push(
           this.createContextMenuProfileItem({
@@ -1749,7 +1739,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
       profileGroups.groups.forEach((group, groupIndex) => {
         const groupRootId = `${SWITCH_PROFILE_CONTEXT_MENU_ROOT_ID}:group:${groupIndex}`;
         const groupItemPrefix = `${SWITCH_PROFILE_CONTEXT_MENU_ITEM_PREFIX}group:${groupIndex}:`;
-        nextIds.push(groupRootId);
         creations.push(
           this.createContextMenuItem({
             id: groupRootId,
@@ -1761,7 +1750,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
         );
         group.profiles.forEach((profile, index) => {
           const id = `${groupItemPrefix}${index}`;
-          nextIds.push(id);
           nextProfiles[id] = profile.name;
           creations.push(
             this.createContextMenuProfileItem({
@@ -1778,7 +1766,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
         });
       });
       if (profileGroups.hidden.length > 0) {
-        nextIds.push(SWITCH_PROFILE_HIDDEN_CONTEXT_MENU_ROOT_ID);
         creations.push(
           this.createContextMenuItem({
             id: SWITCH_PROFILE_HIDDEN_CONTEXT_MENU_ROOT_ID,
@@ -1790,7 +1777,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
         );
         profileGroups.hidden.forEach((profile, index) => {
           const id = `${SWITCH_PROFILE_HIDDEN_CONTEXT_MENU_ITEM_PREFIX}${index}`;
-          nextIds.push(id);
           nextProfiles[id] = profile.name;
           creations.push(
             this.createContextMenuProfileItem({
@@ -1804,7 +1790,6 @@ class ChromeOptions extends ExtensionRuntime.Options {
           );
         });
       }
-      this._switchProfileContextMenuIds = nextIds;
       this._switchProfileContextMenuProfiles = nextProfiles;
       await Promise.all(creations);
     });
@@ -2315,11 +2300,10 @@ class ChromeOptions extends ExtensionRuntime.Options {
     }
     const token = ++this._profileScopeContextMenuRefreshToken;
     return this._profileScopeContextMenuRefreshQueue.request(async () => {
-      const oldIds = this._profileScopeContextMenuIds;
       this._profileScopeContextMenuIds = [];
       this._profileScopeContextMenuSelections = {};
       this._profileScopeContextMenuSignature = '';
-      await this.removeContextMenuItems(oldIds);
+      await this.removeContextMenuItems(PROFILE_SCOPE_CONTEXT_MENU_ROOT_IDS);
       if (
         token !== this._profileScopeContextMenuRefreshToken ||
         profiles.length === 0 ||
@@ -2360,11 +2344,10 @@ class ChromeOptions extends ExtensionRuntime.Options {
     const token = ++this._profileScopeContextMenuRefreshToken;
     return this._profileScopeContextMenuRefreshQueue.request(async () => {
       const profiles = this.profileScopeContextMenuProfiles();
-      const oldIds = this._profileScopeContextMenuIds;
       this._profileScopeContextMenuIds = [];
       this._profileScopeContextMenuSelections = {};
       this._profileScopeContextMenuSignature = '';
-      await this.removeContextMenuItems(oldIds);
+      await this.removeContextMenuItems(PROFILE_SCOPE_CONTEXT_MENU_ROOT_IDS);
       if (token !== this._profileScopeContextMenuRefreshToken || profiles.length === 0) {
         this.refreshContextMenuItems();
         return;
