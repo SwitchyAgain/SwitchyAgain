@@ -3097,6 +3097,10 @@ class ChromeOptions extends ExtensionRuntime.Options {
   }
 
   setProxyNotControllable(reason: string | null, badge?: BadgeOptions) {
+    const badgeAlreadyMatches = reason != null || (this._badge == null && this._badgeTitle == null);
+    if (this._proxyNotControllable === reason && badge == null && badgeAlreadyMatches) {
+      return;
+    }
     this._proxyNotControllable = reason;
     if (reason) {
       this._state.set({

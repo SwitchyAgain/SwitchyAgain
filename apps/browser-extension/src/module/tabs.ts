@@ -57,8 +57,8 @@ class ChromeTabs {
 
   resetAll(action: TabAction) {
     this._defaultAction = action;
-    this.clearTabBadges();
     chrome.tabs.query({}, (tabs: ChromeTab[]) => {
+      this.clearTabBadges(this.activeTabIds(tabs));
       this._dirtyTabs = {};
       tabs.forEach((tab) => {
         if (tab.id == null) {
@@ -194,10 +194,19 @@ class ChromeTabs {
     }
   }
 
-  clearTabBadges() {
+  private activeTabIds(tabs: ChromeTab[]) {
+    return new Set(tabs.filter((tab) => tab.active && tab.id != null).map((tab) => tab.id as number));
+  }
+
+  clearTabBadges(preservedTabIds: Set<number> = new Set()) {
     const api = chrome.action;
     if (this._badgeTab) {
+      const preservedBadges: Record<number, boolean> = {};
       for (const id of Object.keys(this._badgeTab)) {
+        if (preservedTabIds.has(Number(id))) {
+          preservedBadges[Number(id)] = true;
+          continue;
+        }
         if (typeof api.setBadgeText === 'function') {
           api.setBadgeText(
             {
@@ -208,13 +217,18 @@ class ChromeTabs {
           );
         }
       }
-      this._badgeTab = null;
+      this._badgeTab = Object.keys(preservedBadges).length > 0 ? preservedBadges : null;
     }
     if (this._badgeTextColorTab) {
+      const preservedTextColors: Record<number, boolean> = {};
       for (const id of Object.keys(this._badgeTextColorTab)) {
+        if (preservedTabIds.has(Number(id))) {
+          preservedTextColors[Number(id)] = true;
+          continue;
+        }
         this.setBadgeTextColor({color: null, tabId: Number(id)});
       }
-      this._badgeTextColorTab = null;
+      this._badgeTextColorTab = Object.keys(preservedTextColors).length > 0 ? preservedTextColors : null;
     }
   }
 
@@ -223,8 +237,8 @@ class ChromeTabs {
       return;
     }
     this._defaultAction = {...this._defaultAction, badge};
-    this.clearTabBadges();
     chrome.tabs.query({}, (tabs: ChromeTab[]) => {
+      this.clearTabBadges(this.activeTabIds(tabs));
       this._dirtyTabs = {};
       tabs.forEach((tab) => {
         if (tab.id == null) {
