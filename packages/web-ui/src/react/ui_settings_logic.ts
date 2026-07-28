@@ -20,6 +20,7 @@ export const UI_KEYS = [
   '-globalBypassListId',
   '-supplementalLists',
   '-showProxyExceptionsBypassListSections',
+  '-systemProxyIconForDarkToolbar',
   '-showRequestLens',
   '-showProfilesCollapseToggle',
   '-showBypassListSections',

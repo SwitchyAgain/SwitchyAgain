@@ -2170,6 +2170,9 @@ msgstr "启用可全局或按情景模式应用的「代理例外」。"
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "在「代理例外」页面中显示不代理地址列表分区。"
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "提高系统代理图标在深色浏览器工具栏中的可见性。"
+
 msgid "routeTrace_step_globalBypass"
 msgstr "全局不代理"
 

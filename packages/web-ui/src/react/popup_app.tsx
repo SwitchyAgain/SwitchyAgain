@@ -2002,9 +2002,11 @@ function ProfileInline({
   const iconClasses = ['glyphicon', 'sa-popup-profile-icon', iconClass, virtual ? 'sa-popup-virtual-profile-icon' : '']
     .filter(Boolean)
     .join(' ');
+  const iconColor =
+    targetProfile?.profileType === 'SystemProfile' ? 'var(--sa-popup-system-profile-icon)' : targetProfile?.color || undefined;
   return (
     <span className={`sa-popup-profile-inline sa-popup-profile-inline-${spacing}`}>
-      <span className={iconClasses} style={{color: targetProfile?.color || undefined}} />
+      <span className={iconClasses} style={{color: iconColor}} />
       <span className="sa-popup-profile-name">{label || displayProfileName(profile)}</span>
     </span>
   );

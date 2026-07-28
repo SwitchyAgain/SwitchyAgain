@@ -17,6 +17,12 @@
   --sa-active-bg: #337ab7;
   --sa-active-text: #fff;
   --sa-focus: #66afe9;
+  --sa-action-success-bg: #5cb85c;
+  --sa-action-success-border: #4cae4c;
+  --sa-action-success-hover-bg: #449d44;
+  --sa-action-success-hover-border: #398439;
+  --sa-action-danger: #a94442;
+  --sa-action-danger-hover: #843534;
   --sa-profile-scope-page-bg: #fce7f3;
   --sa-profile-scope-site-bg: #fdecec;
   --sa-profile-scope-page-text: #9d174d;
@@ -40,6 +46,12 @@
   --sa-active-bg: #337ab7;
   --sa-active-text: #fff;
   --sa-focus: #86b7fe;
+  --sa-action-success-bg: #146c43;
+  --sa-action-success-border: #198754;
+  --sa-action-success-hover-bg: #198754;
+  --sa-action-success-hover-border: #20a164;
+  --sa-action-danger: #ea868f;
+  --sa-action-danger-hover: #f1aeb5;
   --sa-profile-scope-page-bg: #4a1830;
   --sa-profile-scope-site-bg: #421f24;
   --sa-profile-scope-page-text: #f472b6;
@@ -1272,11 +1284,28 @@ h1 {
   padding-right: 34px;
 }
 
-.side-nav .nav-pills > li > a.btn-success:hover {
-  /* Fix hover style of [Apply changes] when highlighted. */
+.side-nav .nav-pills > li > a.options-shell-apply-action.btn-success {
   color: #fff;
-  background-color: #449d44;
-  border-color: #398439;
+  background-color: var(--sa-action-success-bg);
+  border-color: var(--sa-action-success-border);
+}
+
+.side-nav .nav-pills > li > a.options-shell-apply-action.btn-success:hover,
+.side-nav .nav-pills > li > a.options-shell-apply-action.btn-success:focus,
+.side-nav .nav-pills > li > a.options-shell-apply-action.btn-success:active {
+  color: #fff;
+  background-color: var(--sa-action-success-hover-bg);
+  border-color: var(--sa-action-success-hover-border);
+}
+
+.side-nav .nav-pills > li:not(.disabled) > a.options-shell-discard-action {
+  color: var(--sa-action-danger);
+}
+
+.side-nav .nav-pills > li:not(.disabled) > a.options-shell-discard-action:hover,
+.side-nav .nav-pills > li:not(.disabled) > a.options-shell-discard-action:focus {
+  color: var(--sa-action-danger-hover);
+  background-color: var(--sa-hover-bg);
 }
 
 main {

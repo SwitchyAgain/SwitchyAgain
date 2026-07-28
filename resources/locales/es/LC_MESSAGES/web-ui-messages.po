@@ -2368,6 +2368,9 @@ msgstr "Activar excepciones del proxy globales y por perfil."
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "Mostrar secciones de las listas de omisión en las excepciones del proxy."
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "Mejorar la visibilidad del icono del proxy del sistema para las barras de herramientas oscuras del navegador."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Omisión global"
 

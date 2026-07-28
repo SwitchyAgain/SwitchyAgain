@@ -463,6 +463,8 @@ type BackgroundExtensionRuntime = {
     private: '#8f6ed5'
   };
 
+  const SYSTEM_ACTION_ICON_COLOR = '#606060';
+
   const profileScopeBadgeLetters: Record<ProfileScopeMarker, string> = {
     tab: 'T',
     group: 'G',
@@ -1261,7 +1263,13 @@ type BackgroundExtensionRuntime = {
           profileColor = profile.color;
         } else if (profile.name === current.name && (scopeMarker ? staticProfile(current) : options.isCurrentProfileStatic())) {
           resultColor = profileColor = profile.color;
-          icon = drawIcon(profile.color, undefined, iconScopeMarker);
+          icon = drawIcon(
+            profile.profileType === 'SystemProfile' && options._options['-systemProxyIconForDarkToolbar'] === true
+              ? SYSTEM_ACTION_ICON_COLOR
+              : profile.color,
+            undefined,
+            iconScopeMarker
+          );
         } else {
           resultColor = profile.color;
           profileColor = current.color;
@@ -1902,7 +1910,11 @@ type BackgroundExtensionRuntime = {
     }
     let icon;
     if (!current.name || !ProxyEngine.Profiles.isInclusive(current)) {
-      icon = drawIcon(current.color);
+      icon = drawIcon(
+        current.profileType === 'SystemProfile' && options._options['-systemProxyIconForDarkToolbar'] === true
+          ? SYSTEM_ACTION_ICON_COLOR
+          : current.color
+      );
     } else {
       icon = drawIcon(stringOrUndefined(options.profile('direct').color), current.color);
     }

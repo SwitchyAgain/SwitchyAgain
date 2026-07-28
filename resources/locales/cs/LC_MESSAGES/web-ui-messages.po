@@ -2318,6 +2318,9 @@ msgstr "Povolit globální výjimky proxy a výjimky pro jednotlivé profily."
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "Zobrazit sekce seznamů vynechaných serverů ve výjimkách proxy."
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "Zlepšit viditelnost ikony systémového proxy serveru pro tmavé panely nástrojů prohlížeče."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Globální vynechání proxy"
 

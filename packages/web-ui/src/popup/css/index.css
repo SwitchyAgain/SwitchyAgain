@@ -23,6 +23,7 @@
   --sa-popup-active-bg: #337ab7;
   --sa-popup-active-text: #fff;
   --sa-popup-effective-bg: #d9edf7;
+  --sa-popup-system-profile-icon: #000;
   --sa-popup-scope-tab-bg: #eaf3ff;
   --sa-popup-scope-tab-border: #6ea8fe;
   --sa-popup-scope-group-bg: #e6f6f8;
@@ -54,6 +55,7 @@
   --sa-popup-active-bg: #337ab7;
   --sa-popup-active-text: #fff;
   --sa-popup-effective-bg: #032830;
+  --sa-popup-system-profile-icon: #606060;
   --sa-popup-scope-tab-bg: #0b2f4a;
   --sa-popup-scope-tab-border: #6ea8fe;
   --sa-popup-scope-group-bg: #07353d;

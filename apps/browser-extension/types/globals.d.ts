@@ -354,6 +354,7 @@ interface RuntimeOptionsData extends Record<string, unknown> {
   '-enableQuickSwitch'?: boolean;
   '-networkRequestIgnoreList'?: string[];
   '-profileScopeBadge'?: boolean;
+  '-systemProxyIconForDarkToolbar'?: boolean;
   '-profileScopeAssignments'?: {
     containers?: Record<string, string>;
     normalDefaultProfileName?: string;

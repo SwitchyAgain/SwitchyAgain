@@ -1341,7 +1341,7 @@ export function OptionsShell({
           <li className="nav-header">{message('options_navHeader_actions', 'Actions')}</li>
           <li>
             <a
-              className={`btn-default btn align-initial ${optionsDirty ? 'btn-success' : ''}`}
+              className={`btn align-initial options-shell-apply-action ${optionsDirty ? 'btn-success' : 'btn-default'}`}
               href="#"
               role="button"
               onClick={(event) => actionClick(event, onApply)}
@@ -1350,7 +1350,12 @@ export function OptionsShell({
             </a>
           </li>
           <li className={optionsDirty ? '' : 'disabled'}>
-            <a className="text-danger" href="#" role="button" onClick={(event) => navClick(event, optionsDirty ? onDiscard : undefined)}>
+            <a
+              className="text-danger options-shell-discard-action"
+              href="#"
+              role="button"
+              onClick={(event) => navClick(event, optionsDirty ? onDiscard : undefined)}
+            >
               <span className="glyphicon glyphicon-remove-circle" /> {message('options_discard', 'Discard changes')}
             </a>
           </li>

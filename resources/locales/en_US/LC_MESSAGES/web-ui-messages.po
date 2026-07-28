@@ -2321,6 +2321,9 @@ msgstr "Enable global and per-profile Proxy Exceptions."
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "Show bypass list sections in Proxy Exceptions."
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "Improve System Proxy icon visibility for dark browser toolbars."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Global Bypass"
 

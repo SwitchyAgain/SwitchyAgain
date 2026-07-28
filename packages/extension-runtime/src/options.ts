@@ -1119,6 +1119,9 @@ class Options {
       if (changes['-profileScopeBadge'] != null) {
         this.badgeStateChanged();
       }
+      if (changes['-systemProxyIconForDarkToolbar'] != null && this.isSystem()) {
+        this.currentProfileChanged('interface');
+      }
       if (changes['-downloadInterval'] != null) {
         this.schedule('updateProfile', this._options['-downloadInterval'], () => {
           return this.updateProfile();

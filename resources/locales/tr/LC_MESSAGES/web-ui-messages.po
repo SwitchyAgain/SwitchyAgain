@@ -2174,6 +2174,9 @@ msgstr "Genel ve profil bazlı Proxy İstisnalarını etkinleştir."
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "Proxy İstisnalarında baypas listesi bölümlerini göster."
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "Koyu tarayıcı araç çubukları için Sistem Proxy simgesinin görünürlüğünü artır."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Genel Baypas"
 

@@ -8,6 +8,7 @@ export default function defaultOptions() {
     '-refreshOnProfileChange': false,
     '-uiLocale': 'en',
     '-uiTheme': 'light',
+    '-systemProxyIconForDarkToolbar': false,
     '-backupFilename': {
       enabled: false,
       scheme: 'date',

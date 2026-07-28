@@ -768,6 +768,19 @@ export function UiSettings({
           <label>
             <input
               type="checkbox"
+              checked={Boolean(draftOptions['-systemProxyIconForDarkToolbar'])}
+              onChange={(event) => updateOption('-systemProxyIconForDarkToolbar', event.currentTarget.checked)}
+            />
+            <span>
+              {' '}
+              {message('options_systemProxyIconForDarkToolbar', 'Improve System Proxy icon visibility for dark browser toolbars.')}
+            </span>
+          </label>
+        </div>
+        <div className="checkbox">
+          <label>
+            <input
+              type="checkbox"
               checked={Boolean(draftOptions['-profileScopeBadge'])}
               onChange={(event) => updateOption('-profileScopeBadge', event.currentTarget.checked)}
             />

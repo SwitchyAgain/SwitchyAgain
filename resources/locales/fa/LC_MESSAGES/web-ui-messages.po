@@ -2327,6 +2327,9 @@ msgstr "استثناهای پروکسی سراسری و ویژهٔ هر پروف
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "نمایش بخش‌های فهرست دور زدن در استثناهای پروکسی."
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "بهبود دیده‌شدن نماد پروکسی سیستم برای نوارابزارهای تیرهٔ مرورگر."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "دور زدن سراسری"
 

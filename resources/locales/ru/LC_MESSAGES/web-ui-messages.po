@@ -2350,6 +2350,9 @@ msgstr "Включить глобальные исключения прокси 
 msgid "options_showProxyExceptionsBypassListSections"
 msgstr "Показывать разделы списков исключений в разделе исключений прокси."
 
+msgid "options_systemProxyIconForDarkToolbar"
+msgstr "Улучшить видимость значка системного прокси для тёмных панелей инструментов браузера."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Глобальный обход"
 

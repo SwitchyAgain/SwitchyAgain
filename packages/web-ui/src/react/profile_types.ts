@@ -107,6 +107,7 @@ export type OptionsData = {
   '-profileGroups'?: ProfileGroup[];
   '-profileGroupsEnabled'?: boolean;
   '-profileScopeBadge'?: boolean;
+  '-systemProxyIconForDarkToolbar'?: boolean;
   '-profileScopeAssignments'?: {
     containers?: Record<string, string>;
     normalDefaultProfileName?: string;
