@@ -231,6 +231,38 @@ describe('popup app', () => {
     expect(screen.queryByText('Route Info')).toBeNull();
   });
 
+  it('uses the theme color for the System Profile icon and preserves regular profile colors', async () => {
+    window.location.hash = '';
+    currentPageInfo = {};
+    popupBridgeMock.getPopupState.mockResolvedValue({
+      ...popupState(),
+      availableProfiles: {
+        ...popupState().availableProfiles,
+        '+proxy': {
+          color: '#99ccee',
+          name: 'proxy',
+          profileType: 'FixedProfile'
+        },
+        '+system': {
+          builtin: true,
+          color: '#000000',
+          name: 'system',
+          profileType: 'SystemProfile'
+        }
+      },
+      currentProfileCanAddRule: false,
+      validResultProfiles: ['direct', 'proxy']
+    });
+
+    const {container} = render(<PopupApp />);
+
+    await waitFor(() => expect(container.querySelector('#js-system .sa-popup-profile-icon')).toBeTruthy());
+    expect((container.querySelector('#js-system .sa-popup-profile-icon') as HTMLElement).style.color).toBe(
+      'var(--sa-popup-system-profile-icon)'
+    );
+    expect((container.querySelector('#js-profile-1 .sa-popup-profile-icon') as HTMLElement).style.color).toBe('rgb(153, 204, 238)');
+  });
+
   it('shows only the window profile scope menu for Chromium state', async () => {
     window.location.hash = '';
     currentPageInfo = {

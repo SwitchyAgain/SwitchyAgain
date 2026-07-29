@@ -62,11 +62,17 @@ describe('options shell components', () => {
 
   it('keeps profile links in a separate scroll region from shell actions', () => {
     const {container} = render(<OptionsShell options={optionsFixture()} optionsDirty={true} />);
+    const applyButton = screen.getByRole('button', {name: 'Apply changes'});
+    const discardButton = screen.getByRole('button', {name: 'Discard changes'});
 
     expect(container.querySelector('.options-shell-profile-list .nav-profile')).toBeTruthy();
     expect(container.querySelector('.options-shell-profile-list .nav-new-profile')).toBeNull();
     expect(container.querySelector('.options-shell-actions .nav-new-profile')).toBeTruthy();
-    expect(container.querySelector('.options-shell-actions .btn-success')).toBeTruthy();
+    expect(applyButton.classList.contains('options-shell-apply-action')).toBe(true);
+    expect(applyButton.classList.contains('btn-success')).toBe(true);
+    expect(applyButton.classList.contains('btn-default')).toBe(false);
+    expect(discardButton.classList.contains('options-shell-discard-action')).toBe(true);
+    expect(discardButton.closest('li')?.classList.contains('disabled')).toBe(false);
   });
 
   it('initially collapses settings navigation when configured', () => {
@@ -98,9 +104,14 @@ describe('options shell components', () => {
     const {container} = render(<OptionsShell onDiscard={onDiscard} options={optionsFixture()} optionsDirty={false} />);
 
     const discardButton = screen.getByRole('button', {name: 'Discard changes'});
+    const applyButton = screen.getByRole('button', {name: 'Apply changes'});
     fireEvent.click(discardButton);
 
     expect(onDiscard).not.toHaveBeenCalled();
+    expect(applyButton.classList.contains('options-shell-apply-action')).toBe(true);
+    expect(applyButton.classList.contains('btn-default')).toBe(true);
+    expect(applyButton.classList.contains('btn-success')).toBe(false);
+    expect(discardButton.classList.contains('options-shell-discard-action')).toBe(true);
     expect(container.querySelector('.disabled .text-danger')).toBe(discardButton);
   });
 

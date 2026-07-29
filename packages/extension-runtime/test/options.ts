@@ -1,4 +1,5 @@
 import assert from 'assert';
+import defaultOptions from '../src/default_options';
 import OptionsClass from '../src/options';
 import {isCurrentOrEmptySyncOptions} from '../src/options_schema';
 import Storage from '../src/storage';
@@ -7,6 +8,10 @@ import {assertCalledOnce, assertCalledWith, stubReturns} from './helpers/test_he
 describe('Options', function () {
   let Options: any;
   Options = OptionsClass;
+
+  it('disables the dark-toolbar System Proxy icon by default', function () {
+    assert.strictEqual(defaultOptions()['-systemProxyIconForDarkToolbar'], false);
+  });
 
   describe('#upgrade', function () {
     it('should reject options outside the current SwitchyAgain schema', async function () {

@@ -17,10 +17,12 @@ function optionsFixture(): Options {
     '-addConditionsToBottom': false,
     '-confirmDeletion': true,
     '-enableQuickSwitch': true,
+    '-profileScopeBadge': false,
     '-quickSwitchProfiles': ['direct', 'proxy'],
     '-refreshOnProfileChange': false,
     '-showConditionTypes': 0,
     '-startupProfileName': '',
+    '-systemProxyIconForDarkToolbar': false,
     '-uiLocale': 'en',
     '-uiTheme': 'light'
   };
@@ -115,6 +117,24 @@ describe('ui settings component', () => {
     );
     fireEvent.click(screen.getByLabelText('Show bypass list sections in Proxy Exceptions.'));
     expect(onOptionsChange).toHaveBeenLastCalledWith(expect.objectContaining({'-showProxyExceptionsBypassListSections': true}));
+
+    const systemProxyIcon = screen.getByLabelText('Improve System Proxy icon visibility for dark browser toolbars.') as HTMLInputElement;
+    expect(systemProxyIcon.checked).toBe(false);
+    fireEvent.click(systemProxyIcon);
+    expect(onOptionsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        '-systemProxyIconForDarkToolbar': true
+      })
+    );
+
+    const profileScopeBadge = screen.getByLabelText('Show the Profile Scope indicator as a badge on the toolbar icon.') as HTMLInputElement;
+    expect(profileScopeBadge.checked).toBe(false);
+    fireEvent.click(profileScopeBadge);
+    expect(onOptionsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        '-profileScopeBadge': true
+      })
+    );
 
     fireEvent.click(screen.getByLabelText('Show Request Lens in the settings sidebar.'));
     expect(onOptionsChange).toHaveBeenLastCalledWith(

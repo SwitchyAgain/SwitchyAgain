@@ -20,7 +20,9 @@ describe('ui settings logic', () => {
 
   it('builds UI option patches only for UI keys', () => {
     const before: Options = {
+      '-profileScopeBadge': false,
       '-quickSwitchProfiles': ['direct'],
+      '-systemProxyIconForDarkToolbar': false,
       '-uiLocale': 'en',
       '-uiTheme': 'light',
       '+proxy': {
@@ -33,6 +35,7 @@ describe('ui settings logic', () => {
         browserColor: true,
         sidebarExport: false
       },
+      '-profileScopeBadge': true,
       '-quickSwitchProfiles': ['direct', 'proxy'],
       '-showBypassListSections': true,
       '-showCurrentProfileInGeneral': true,
@@ -40,6 +43,7 @@ describe('ui settings logic', () => {
       '-showProfileOptions': true,
       '-showSocks5LocalDnsOption': true,
       '-showWebSocketProxyOverrideRows': true,
+      '-systemProxyIconForDarkToolbar': true,
       '-uiLocale': 'en',
       '-uiTheme': 'dark',
       '+proxy': {
@@ -57,6 +61,7 @@ describe('ui settings logic', () => {
           sidebarExport: false
         }
       ],
+      '-profileScopeBadge': [false, true],
       '-quickSwitchProfiles': [['direct'], ['direct', 'proxy']],
       '-keepSettingsExpanded': [undefined, false],
       '-showBypassListSections': [undefined, true],
@@ -65,6 +70,7 @@ describe('ui settings logic', () => {
       '-showProfileOptions': [undefined, true],
       '-showSocks5LocalDnsOption': [undefined, true],
       '-showWebSocketProxyOverrideRows': [undefined, true],
+      '-systemProxyIconForDarkToolbar': [false, true],
       '-uiTheme': ['light', 'dark']
     });
     expect(uiOptionsDirty(before, before)).toBe(false);
