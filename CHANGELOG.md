@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.5.0
+
+Page and site profile scopes, runtime reliability, and platform cleanup.
+
+- Added Firefox page and site profile assignments through the popup, context
+  menu, and Profile Scope settings page.
+- Added Interface options for page and site profile context menus and an
+  optional Profile Scope indicator on the toolbar icon.
+- Preserved page and site profile scope edits during rule reordering and
+  improved scope labels, colors, popup layout, and toolbar indicator refresh
+  behavior.
+- Improved extension recovery after MV3 background suspension, including
+  runtime listener restoration, options-page handoff, proxy state loading, and
+  context menu rebuilding.
+- Improved toolbar icon visibility on dark browser toolbars and respected the
+  failed-request badge visibility setting.
+- Consolidated the background runtime bundle and removed obsolete Manifest V2,
+  Promise, Node.js compatibility, and private CommonJS package layers.
+- Expanded automated coverage for profile scopes, context menus, browser APIs,
+  background restarts, toolbar badges, and Interface visibility options.
+
 ## v1.4.0
 
 Proxy exceptions, backup format, and runtime cleanup.
