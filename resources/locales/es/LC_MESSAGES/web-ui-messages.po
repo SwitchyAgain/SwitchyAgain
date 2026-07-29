@@ -2371,6 +2371,9 @@ msgstr "Mostrar secciones de las listas de omisión en las excepciones del proxy
 msgid "options_systemProxyIconForDarkToolbar"
 msgstr "Mejorar la visibilidad del icono del proxy del sistema para las barras de herramientas oscuras del navegador."
 
+msgid "options_profileScopeBadge"
+msgstr "Mostrar el indicador del ámbito del perfil como una insignia en el icono de la barra de herramientas."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Omisión global"
 

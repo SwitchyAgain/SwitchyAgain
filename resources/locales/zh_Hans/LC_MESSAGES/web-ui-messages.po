@@ -2173,6 +2173,9 @@ msgstr "在「代理例外」页面中显示不代理地址列表分区。"
 msgid "options_systemProxyIconForDarkToolbar"
 msgstr "提高系统代理图标在深色浏览器工具栏中的可见性。"
 
+msgid "options_profileScopeBadge"
+msgstr "将情景模式作用范围指示标记显示为工具栏图标徽章。"
+
 msgid "routeTrace_step_globalBypass"
 msgstr "全局不代理"
 

@@ -21,6 +21,7 @@ export const UI_KEYS = [
   '-supplementalLists',
   '-showProxyExceptionsBypassListSections',
   '-systemProxyIconForDarkToolbar',
+  '-profileScopeBadge',
   '-showRequestLens',
   '-showProfilesCollapseToggle',
   '-showBypassListSections',

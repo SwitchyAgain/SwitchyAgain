@@ -2160,6 +2160,9 @@ msgstr "在「代理例外」頁面中顯示不代理位址清單分區。"
 msgid "options_systemProxyIconForDarkToolbar"
 msgstr "提升系統代理圖示在深色瀏覽器工具列中的可見性。"
 
+msgid "options_profileScopeBadge"
+msgstr "將情境模式作用範圍指示標記顯示為工具列圖示徽章。"
+
 msgid "routeTrace_step_globalBypass"
 msgstr "全域不代理"
 

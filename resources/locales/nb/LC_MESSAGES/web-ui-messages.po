@@ -2180,6 +2180,9 @@ msgstr "Vis seksjoner i omgåelseslister i mellomtjenerunntak."
 msgid "options_systemProxyIconForDarkToolbar"
 msgstr "Forbedre synligheten til systemproxyikonet for mørke verktøylinjer i nettleseren."
 
+msgid "options_profileScopeBadge"
+msgstr "Vis indikatoren for profilomfang som et merke på verktøylinjeikonet."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Global omgåelse"
 

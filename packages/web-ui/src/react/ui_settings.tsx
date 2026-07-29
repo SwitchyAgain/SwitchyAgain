@@ -784,7 +784,7 @@ export function UiSettings({
               checked={Boolean(draftOptions['-profileScopeBadge'])}
               onChange={(event) => updateOption('-profileScopeBadge', event.currentTarget.checked)}
             />
-            <span> {message('options_profileScopeBadge', 'Show active Profile Scope as a badge on the extension icon.')}</span>
+            <span> {message('options_profileScopeBadge', 'Show the Profile Scope indicator as a badge on the toolbar icon.')}</span>
           </label>
         </div>
       </section>

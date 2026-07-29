@@ -2321,6 +2321,9 @@ msgstr "Zobrazit sekce seznamů vynechaných serverů ve výjimkách proxy."
 msgid "options_systemProxyIconForDarkToolbar"
 msgstr "Zlepšit viditelnost ikony systémového proxy serveru pro tmavé panely nástrojů prohlížeče."
 
+msgid "options_profileScopeBadge"
+msgstr "Zobrazit indikátor rozsahu profilu jako odznak na ikoně panelu nástrojů."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Globální vynechání proxy"
 

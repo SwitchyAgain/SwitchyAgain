@@ -2177,6 +2177,9 @@ msgstr "Proxy İstisnalarında baypas listesi bölümlerini göster."
 msgid "options_systemProxyIconForDarkToolbar"
 msgstr "Koyu tarayıcı araç çubukları için Sistem Proxy simgesinin görünürlüğünü artır."
 
+msgid "options_profileScopeBadge"
+msgstr "Profil Kapsamı göstergesini araç çubuğu simgesinde rozet olarak göster."
+
 msgid "routeTrace_step_globalBypass"
 msgstr "Genel Baypas"
 
