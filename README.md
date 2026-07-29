@@ -36,7 +36,7 @@ Changes from SwitchyOmega
 | Interface settings | Browser-locale dependent UI | In-app language, light/dark theme, and configurable sidebar, popup, and menu options |
 | Popup experience | Classic profile menu | Extended popup with profile scope controls, route info, and hidden profiles |
 | Profile organization | Flat profile list | Profile groups, hidden profiles, and profile browser |
-| Profile scopes | Global profile switching | Scope-aware profile assignments for tabs, tab groups, containers, and normal/private browsing modes |
+| Profile scopes | Global profile switching | Scope-aware profile assignments for tabs, tab groups, pages, sites, containers, and normal/private browsing modes |
 | Proxy exceptions | Profile-level bypass lists | Profile-level bypass lists + a global bypass list and supplemental lists linked to proxy profiles or profile groups |
 | Context menus | Original context menu implementation | New MV3-compatible context menu implementation with profile switching and scope menus |
 | Diagnostics | Limited routing visibility | Request Lens diagnostics for inspecting route traces, matched profiles, request results, and ignored requests |
@@ -55,6 +55,8 @@ Changes from SwitchyOmega
 | SOCKS5 local DNS | ![Not available](https://img.shields.io/badge/Not%20available-8C959F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
 | Per-tab profile scope | ![Not available](https://img.shields.io/badge/Not%20available-8C959F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
 | Per-tab-group profile scope | ![Not available](https://img.shields.io/badge/Not%20available-8C959F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
+| Per-page profile scope | ![Not available](https://img.shields.io/badge/Not%20available-8C959F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
+| Per-site profile scope | ![Not available](https://img.shields.io/badge/Not%20available-8C959F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
 | Per-container profile scope | ![Not available](https://img.shields.io/badge/Not%20available-8C959F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
 | Separate normal/private default profiles | ![Supported](https://img.shields.io/badge/Supported-2EA44F) | ![Supported](https://img.shields.io/badge/Supported-2EA44F) |
 | Context menu profile icons | ![Text labels](https://img.shields.io/badge/Text%20labels-586069) | ![Icons](https://img.shields.io/badge/Icons-FF7139) |
