@@ -1,13 +1,5 @@
 export type RouteName =
-  | 'about'
-  | 'general'
-  | 'io'
-  | 'profile'
-  | 'profileGroups'
-  | 'profileScope'
-  | 'proxyExceptions'
-  | 'requestLens'
-  | 'ui';
+  'about' | 'general' | 'io' | 'profile' | 'profileGroups' | 'profileScope' | 'proxyExceptions' | 'requestLens' | 'ui';
 
 export type Route = {
   name: RouteName;

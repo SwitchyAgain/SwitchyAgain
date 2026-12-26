@@ -136,11 +136,7 @@ export type PopupWritableStateKey = 'lastProfileNameForCondition';
 export type PopupMode = 'condition' | 'external' | 'menu' | 'routeInfo';
 
 export type PopupConditionType =
-  | 'HostRegexCondition'
-  | 'HostWildcardCondition'
-  | 'KeywordCondition'
-  | 'UrlRegexCondition'
-  | 'UrlWildcardCondition';
+  'HostRegexCondition' | 'HostWildcardCondition' | 'KeywordCondition' | 'UrlRegexCondition' | 'UrlWildcardCondition';
 
 export type PopupCondition = {
   conditionType: PopupConditionType;
