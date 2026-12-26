@@ -44,7 +44,7 @@ class BrowserStorage extends Storage {
       }
       for (const key in map) {
         if (!Object.prototype.hasOwnProperty.call(map, key)) continue;
-        let value;
+        let value: unknown;
         try {
           const rawValue = this.proto.getItem.call(this.storage, this.prefix + key);
           value = rawValue != null ? JSON.parse(rawValue) : undefined;

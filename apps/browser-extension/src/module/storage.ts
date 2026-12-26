@@ -67,7 +67,7 @@ class ChromeStorage extends ExtensionRuntime.Storage {
   keyPrefix: string;
   storage: StorageArea;
 
-  static parseStorageErrors(err: StorageError) {
+  static parseStorageErrors(this: void, err: StorageError) {
     if (err?.message) {
       const sustainedPerMinute = 'MAX_SUSTAINED_WRITE_OPERATIONS_PER_MINUTE';
       if (err.message.indexOf('QUOTA_BYTES_PER_ITEM') >= 0) {
@@ -103,7 +103,7 @@ class ChromeStorage extends ExtensionRuntime.Storage {
     this.areaName = areaName;
     this.keyPrefix = namespace ? `${INTERNAL_STORAGE_PREFIX}${namespace}.` : '';
     if (typeof browser !== 'undefined' && browser?.storage?.[this.areaName]) {
-      this.storage = browser.storage[this.areaName] as StorageArea;
+      this.storage = browser.storage[this.areaName];
     } else {
       const storageArea = chrome.storage[this.areaName] as ChromeCallbackStorageArea;
       this.storage = {
@@ -111,7 +111,7 @@ class ChromeStorage extends ExtensionRuntime.Storage {
         set: chromeApiPromisify<void>(storageArea, 'set'),
         remove: chromeApiPromisify<void>(storageArea, 'remove'),
         clear: chromeApiPromisify(storageArea, 'clear')
-      } as StorageArea;
+      };
     }
   }
 
@@ -231,7 +231,7 @@ class ChromeStorage extends ExtensionRuntime.Storage {
     };
   }
 
-  static onChangedListener(changes: Record<string, ChromeStorageChange>, areaName: string) {
+  static onChangedListener(this: void, changes: Record<string, ChromeStorageChange>, areaName: string) {
     let map: StorageItems | null = null;
     const area = ChromeStorage.watchers[areaName] || {};
     const results = [];

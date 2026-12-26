@@ -33,7 +33,9 @@ export function lastUrl(url?: string) {
   const name = 'web.last_url';
   if (url) {
     setLocalState(name, url);
-    setState(name, url);
+    void setState(name, url).catch((error: unknown) => {
+      console.error(`Failed to persist local state "${name}" to the background.`, error);
+    });
     return url;
   }
   return getLocalState<string>(name);

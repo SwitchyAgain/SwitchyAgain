@@ -17,7 +17,7 @@ export type BackgroundResponse<T> = {
   result?: T;
 };
 
-export type ProfileUpdateResults = Record<string, BackgroundError | unknown>;
+export type ProfileUpdateResults = Record<string, unknown>;
 
 export type ProfileScopeContainerInfo = {
   color?: string;

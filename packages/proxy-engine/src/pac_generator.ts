@@ -25,7 +25,7 @@ export function ascii(str: string): string {
 }
 
 export function compress(ast: PacAst): PacAst {
-  return Ast.compact(ast) as PacAst;
+  return Ast.compact(ast);
 }
 
 export function script(options: OptionsMap, profile: string | Profile, args?: PacGeneratorOptions) {
@@ -38,7 +38,8 @@ export function script(options: OptionsMap, profile: string | Profile, args?: Pa
   if (targetProfile == null) {
     const missing = ProfilesApi.profileNotFound(profile, args != null ? args.profileNotFound : void 0);
     if (missing == null) {
-      throw new Error('Profile ' + profile + ' does not exist!');
+      const profileName = typeof profile === 'string' ? profile : profile.name || 'unknown';
+      throw new Error(`Profile ${profileName} does not exist!`);
     }
     targetProfile = missing;
   }

@@ -80,9 +80,9 @@ export function optionsWithProxyExceptions(options?: unknown) {
 
 export function profileWithProxyExceptions(profile: ProxyProfile, options?: unknown) {
   const effectiveOptions = optionsWithProxyExceptions(options);
-  const effectiveProfile =
+  const effectiveProfile: ProxyProfile | null | undefined =
     profile.name && effectiveOptions && typeof effectiveOptions === 'object'
-      ? ProxyEngine.Profiles.byName(profile.name, effectiveOptions)
+      ? (ProxyEngine.Profiles.byName(profile.name, effectiveOptions) as ProxyProfile | null | undefined)
       : null;
   return {options: effectiveOptions, profile: effectiveProfile || profile};
 }

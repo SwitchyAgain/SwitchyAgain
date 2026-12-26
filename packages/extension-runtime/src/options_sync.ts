@@ -16,6 +16,8 @@ import type {
   SyncableProfileValue
 } from './types';
 
+const BUCKET_RETRY = new Error('bucket');
+
 type TokenBucketLike = {
   clear?: () => unknown;
   content: number;
@@ -95,11 +97,11 @@ class OptionsSync {
     this.storage = storage ?? new StorageClass();
     this._bucket =
       _bucket ??
-      (new TokenBucket({
+      new TokenBucket({
         bucketSize: 10,
         tokensPerInterval: 10,
         interval: 'minute'
-      }) as TokenBucketLike);
+      });
     this._pending = {};
     if (this._bucket.clear == null) {
       this._bucket.clear = () => {
@@ -127,7 +129,7 @@ class OptionsSync {
     objectHash(obj: object) {
       return JSON.stringify(obj);
     }
-  }) as JsonDiffPatch;
+  });
 
   merge = (key: string, newVal: StorageValue, oldVal: StorageValue): StorageValue => {
     let result;
@@ -212,7 +214,7 @@ class OptionsSync {
       return;
     }
     this._waiting = true;
-    return Promise.resolve(this._bucket!.removeTokens(1))
+    return Promise.resolve(this._bucket.removeTokens(1))
       .then(() => {
         return this.storage.get(null);
       })
@@ -238,11 +240,11 @@ class OptionsSync {
           .then((cost: number) => {
             set = {};
             if (remove.length > 0) {
-              if (this._bucket!.tryRemoveTokens(cost)) {
+              if (this._bucket.tryRemoveTokens(cost)) {
                 Log.log('OptionsSync::remove', remove);
                 return this.storage.remove(remove);
               }
-              return Promise.reject('bucket');
+              throw BUCKET_RETRY;
             }
           })
           .catch((e: unknown) => {
@@ -259,7 +261,7 @@ class OptionsSync {
                 this._pending[key] = void 0;
               }
             }
-            if (e === 'bucket') {
+            if (e === BUCKET_RETRY) {
               return this._doPush();
             } else if (e instanceof Storage.RateLimitExceededError) {
               Log.log('OptionsSync::rateLimitExceeded');
@@ -284,7 +286,7 @@ class OptionsSync {
                 this._pending = {};
               }
             } else {
-              return Promise.reject(e);
+              throw e;
             }
           });
       })
@@ -292,7 +294,7 @@ class OptionsSync {
         this._waiting = false;
         this.onPushError?.(error);
         this._requestPushRetry();
-        return Promise.reject(error);
+        throw error;
       });
   }
 
@@ -314,8 +316,8 @@ class OptionsSync {
    */
   copyTo(local: StorageLike): Promise<unknown> {
     return Promise.all([local.get(null), this.storage.get(null)]).then((values) => {
-      const base = values[0] as StorageItems;
-      const changes = values[1] as StorageChanges;
+      const base = values[0];
+      const changes = values[1];
       if (this.validateRemoteOptions?.(changes) === false) {
         throw new IncompatibleOptionsSyncError();
       }

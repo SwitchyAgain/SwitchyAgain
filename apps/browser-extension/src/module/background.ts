@@ -164,12 +164,12 @@ type BackgroundSync = {
   requestPush(changes: Record<string, unknown>): unknown;
   storage?: {
     get(keys: unknown): Promise<Record<string, unknown>>;
-    poll?(callback: (changes: Record<string, unknown | undefined>) => unknown): Promise<unknown>;
+    poll?(callback: (changes: Record<string, unknown>) => unknown): Promise<unknown>;
     remove(keys?: unknown): Promise<unknown>;
-    watchCallback?: (changes: Record<string, unknown | undefined>) => unknown;
+    watchCallback?: (changes: Record<string, unknown>) => unknown;
   };
   transformValue?: unknown;
-  validateRemoteChanges?: (changes: Record<string, unknown | undefined>) => boolean;
+  validateRemoteChanges?: (changes: Record<string, unknown>) => boolean;
   validateRemoteOptions?: (options: Record<string, unknown>) => boolean;
   watchAndPull(local: unknown): () => unknown;
   _pending?: Record<string, unknown>;
@@ -328,7 +328,7 @@ type BackgroundExtensionRuntime = {
     proxyImpl: BackgroundProxyImpl
   ) => BackgroundOptions) & {
     transformValueForSync(value: unknown, key: string): unknown;
-    validateSyncChanges(changes: Record<string, unknown | undefined>): boolean;
+    validateSyncChanges(changes: Record<string, unknown>): boolean;
     validateSyncOptions(options: Record<string, unknown>): boolean;
   };
   OptionsImport: {
@@ -352,7 +352,7 @@ type BackgroundExtensionRuntime = {
 };
 
 (async function () {
-  const hasProp = {}.hasOwnProperty;
+  const hasProp = (value: object, key: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(value, key);
 
   const ExtensionRuntimeCurrent = browserExtensionRuntime as unknown as BackgroundExtensionRuntime;
   const ProxyEngine = ExtensionRuntimeCurrent.ProxyEngine;
@@ -416,6 +416,12 @@ type BackgroundExtensionRuntime = {
     return writePersistentLog('ERROR: ' + content + '\n', content);
   };
 
+  function reportAsyncFailure(promise: Promise<unknown>, message: string) {
+    void promise.catch((error: unknown) => {
+      Log.error(message, error);
+    });
+  }
+
   globalThis.addEventListener('error', (event) => {
     Log.error(event.error || `${event.filename}:${event.lineno}:${event.colno}: ${event.message}`);
   });
@@ -426,9 +432,9 @@ type BackgroundExtensionRuntime = {
 
   let unhandledPromisesNextId = 1;
 
-  globalThis.addEventListener('unhandledrejection', (event) => {
-    const rejection = event as PromiseRejectionEvent;
-    const {promise, reason} = rejection;
+  globalThis.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+    const promise: Promise<unknown> = event.promise;
+    const reason: unknown = event.reason;
     const id = unhandledPromisesNextId++;
     unhandledPromises.push(promise);
     unhandledPromisesId.push(id);
@@ -440,7 +446,7 @@ type BackgroundExtensionRuntime = {
   });
 
   globalThis.addEventListener('rejectionhandled', (event) => {
-    const {promise} = event as PromiseRejectionEvent;
+    const {promise} = event;
     const index = unhandledPromises.indexOf(promise);
     Log.log(`[${unhandledPromisesId[index]}] Rejection handled!`, promise);
     unhandledPromises.splice(index, 1);
@@ -630,7 +636,13 @@ type BackgroundExtensionRuntime = {
   }
 
   function stringOrUndefined(value: unknown): string | undefined {
-    return value == null ? undefined : String(value);
+    if (typeof value === 'string') {
+      return value;
+    }
+    if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+      return String(value);
+    }
+    return undefined;
   }
 
   function isRecord(value: unknown): value is Record<string, unknown> {
@@ -707,7 +719,7 @@ type BackgroundExtensionRuntime = {
     if (!isRecord(value) || !value.serverUrl) {
       return undefined;
     }
-    return normalizeWebDavConfig(value as WebDavSyncConfigInput, value as WebDavSyncConfig);
+    return normalizeWebDavConfig(value, value as WebDavSyncConfig);
   }
 
   function comparableWebDavConnectionConfig(config?: WebDavSyncConfig) {
@@ -791,14 +803,15 @@ type BackgroundExtensionRuntime = {
       | null
       | undefined;
     const text =
-      candidate?.message ||
-      candidate?.reason ||
-      candidate?.cause?.message ||
-      candidate?.cause?.reason ||
-      candidate?.name ||
-      String(error || 'Sync failed.');
+      stringOrUndefined(candidate?.message) ||
+      stringOrUndefined(candidate?.reason) ||
+      stringOrUndefined(candidate?.cause?.message) ||
+      stringOrUndefined(candidate?.cause?.reason) ||
+      stringOrUndefined(candidate?.name) ||
+      stringOrUndefined(error) ||
+      'Sync failed.';
     const statusCode = statusCodeForError(error);
-    return statusCode ? `${text} (${statusCode})` : String(text);
+    return statusCode ? `${text} (${statusCode})` : text;
   }
 
   function currentWebDavSyncStatus() {
@@ -835,21 +848,22 @@ type BackgroundExtensionRuntime = {
   }
 
   function publishWebDavSyncStatus(status: WebDavSyncStatus) {
-    setLocalState(WEBDAV_SYNC_STATUS_STATE, status);
-    if (state) {
-      state.set({
-        [WEBDAV_SYNC_STATUS_STATE]: status
-      });
-    }
+    const persistence = setLocalState(WEBDAV_SYNC_STATUS_STATE, status);
+    const stateUpdate = state
+      ? state.set({
+          [WEBDAV_SYNC_STATUS_STATE]: status
+        })
+      : Promise.resolve();
+    reportAsyncFailure(Promise.all([persistence, stateUpdate]), 'Persisting WebDAV sync status failed.');
   }
 
   function clearWebDavSyncStatus() {
     webDavSyncFailureCount = 0;
-    removeLocalState(WEBDAV_SYNC_STATUS_STATE);
+    reportAsyncFailure(removeLocalState(WEBDAV_SYNC_STATUS_STATE), 'Removing WebDAV sync status failed.');
   }
 
   function preserveEnabledWebDavSyncState(config = savedWebDavConfig()) {
-    return preserveActiveWebDavSyncState(config).catch(() => undefined);
+    reportAsyncFailure(preserveActiveWebDavSyncState(config), 'Preserving enabled WebDAV sync state failed.');
   }
 
   function recordWebDavSyncSuccess(operation: WebDavSyncStatusOperation, preserveEnabled = false) {
@@ -943,7 +957,7 @@ type BackgroundExtensionRuntime = {
       (error: unknown) =>
         preserveActiveWebDavSyncState(config).then(() => {
           syncInstance.enabled = true;
-          return Promise.reject(error);
+          throw error;
         })
     );
   }
@@ -1001,10 +1015,10 @@ type BackgroundExtensionRuntime = {
 
   function preserveActiveWebDavSyncState(config?: WebDavSyncConfig) {
     if (config) {
-      setLocalState(WEBDAV_SYNC_CONFIG_STATE, config);
+      reportAsyncFailure(setLocalState(WEBDAV_SYNC_CONFIG_STATE, config), 'Persisting WebDAV sync configuration failed.');
     }
-    setLocalState(SYNC_PROVIDER_STATE, 'webdav');
-    setLocalState('syncOptions', 'sync');
+    reportAsyncFailure(setLocalState(SYNC_PROVIDER_STATE, 'webdav'), 'Persisting WebDAV sync provider failed.');
+    reportAsyncFailure(setLocalState('syncOptions', 'sync'), 'Persisting WebDAV sync option failed.');
     return state.set({
       ...(config ? {[WEBDAV_SYNC_CONFIG_STATE]: config} : {}),
       [SYNC_PROVIDER_STATE]: 'webdav',
@@ -1095,7 +1109,7 @@ type BackgroundExtensionRuntime = {
       },
       (error: unknown) => {
         webDavSyncRestorePromise = null;
-        return Promise.reject(error);
+        throw error;
       }
     );
     webDavSyncRestorePromise = pending;
@@ -1126,7 +1140,7 @@ type BackgroundExtensionRuntime = {
         .then(() =>
           pollCurrentWebDavStorage().catch((error: unknown) => {
             if (messageForSyncError(error) !== 'WebDAV sync is not ready.') {
-              return Promise.reject(error);
+              throw error;
             }
             return restoreActiveWebDavSyncFromState(true).then(() => pollCurrentWebDavStorage());
           })
@@ -1187,13 +1201,14 @@ type BackgroundExtensionRuntime = {
         if (current.profileType === 'VirtualProfile') {
           realCurrentName = current.defaultProfileName;
           currentName += ` [${dispName(realCurrentName)}]`;
-          current = options.profile(realCurrentName) as BackgroundProfile;
+          current = options.profile(realCurrentName);
         }
         let details = '';
         let direct = false;
         let attached = false;
         const condition2Str = (condition: unknown): string => {
-          return isRecord(condition) && condition.pattern != null ? String(condition.pattern) : ProxyEngine.Conditions.str(condition);
+          const pattern = isRecord(condition) ? stringOrUndefined(condition.pattern) : undefined;
+          return pattern ?? ProxyEngine.Conditions.str(condition);
         };
         for (let i = 0, len = results.length; i < len; i++) {
           const result = results[i];
@@ -1217,10 +1232,10 @@ type BackgroundExtensionRuntime = {
                 details += '\n';
                 direct = true;
               } else {
-                details += `${result[0]}\n`;
+                details += `${stringOrUndefined(result[0]) ?? ''}\n`;
               }
             } else if (typeof result[1] === 'string') {
-              details += `${result[1]} => ${result[0]}\n`;
+              details += `${result[1]} => ${stringOrUndefined(result[0]) ?? ''}\n`;
             } else {
               const source = result[1];
               condition = condition2Str(isRecord(source) && source.condition != null ? source.condition : source);
@@ -1235,7 +1250,7 @@ type BackgroundExtensionRuntime = {
                 details += '\n';
                 direct = true;
               } else {
-                details += `${result[0]}\n`;
+                details += `${stringOrUndefined(result[0]) ?? ''}\n`;
               }
             }
           } else if (result.profileName) {
@@ -1245,7 +1260,7 @@ type BackgroundExtensionRuntime = {
               details += chrome.i18n.getMessage('toolbarIconTooltip_attachedPrefix');
               attached = false;
             }
-            condition = result.source != null ? String(result.source) : condition2Str(result.condition);
+            condition = stringOrUndefined(result.source) ?? condition2Str(result.condition);
             details += `${condition} => ${dispName(stringOrUndefined(result.profileName))}\n`;
           }
         }
@@ -1349,10 +1364,10 @@ type BackgroundExtensionRuntime = {
   webDavSyncFailureCount = getLocalState<WebDavSyncStatus>(WEBDAV_SYNC_STATUS_STATE)?.failureCount || 0;
 
   function createOptionsSync(syncStorage: unknown) {
-    const sync = new ExtensionRuntimeCurrent.OptionsSync(syncStorage) as BackgroundSync;
-    sync.transformValue = ExtensionRuntimeCurrent.Options.transformValueForSync;
-    sync.validateRemoteChanges = ExtensionRuntimeCurrent.Options.validateSyncChanges;
-    sync.validateRemoteOptions = ExtensionRuntimeCurrent.Options.validateSyncOptions;
+    const sync = new ExtensionRuntimeCurrent.OptionsSync(syncStorage);
+    sync.transformValue = (value: unknown, key: string) => ExtensionRuntimeCurrent.Options.transformValueForSync(value, key);
+    sync.validateRemoteChanges = (changes) => ExtensionRuntimeCurrent.Options.validateSyncChanges(changes);
+    sync.validateRemoteOptions = (options) => ExtensionRuntimeCurrent.Options.validateSyncOptions(options);
     return sync;
   }
 
@@ -1397,9 +1412,12 @@ type BackgroundExtensionRuntime = {
     sync.enabled = false;
   }
 
-  state.set({
-    proxyImplFeatures: proxyImpl.features
-  });
+  reportAsyncFailure(
+    state.set({
+      proxyImplFeatures: proxyImpl.features
+    }),
+    'Persisting proxy implementation features failed.'
+  );
 
   await backgroundContextMenuReady;
   options = new ExtensionRuntimeCurrent.Options(null, storage, state, Log, sync, proxyImpl);
@@ -1415,7 +1433,7 @@ type BackgroundExtensionRuntime = {
   function setActiveSyncProvider(provider: SyncProvider, syncInstance?: BackgroundSync) {
     activeSyncProvider = provider;
     options.sync = syncInstance;
-    setLocalState(SYNC_PROVIDER_STATE, provider);
+    reportAsyncFailure(setLocalState(SYNC_PROVIDER_STATE, provider), 'Persisting sync provider failed.');
     return state.set({
       [SYNC_PROVIDER_STATE]: provider
     });
@@ -1444,7 +1462,7 @@ type BackgroundExtensionRuntime = {
     }
     if (value && typeof value === 'object') {
       const result: Record<string, unknown> = {};
-      for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      for (const key of Object.keys(value).sort()) {
         const normalized = normalizeSyncCompareValue((value as Record<string, unknown>)[key]);
         if (typeof normalized !== 'undefined') {
           result[key] = normalized;
@@ -1506,7 +1524,7 @@ type BackgroundExtensionRuntime = {
           if (!canClearSyncStorage) {
             return;
           }
-          return browserSync!.storage!.remove().then(() =>
+          return browserSync.storage!.remove().then(() =>
             state.set({
               syncOptions: 'pristine'
             })
@@ -1613,7 +1631,7 @@ type BackgroundExtensionRuntime = {
         const provider = (items[SYNC_PROVIDER_STATE] || activeSyncProvider || '') as SyncProvider;
         const connectionConfigChanged = !sameWebDavConnectionConfig(previous, config);
         const targetConfigChanged = !sameWebDavTargetConfig(previous, config);
-        setLocalState(WEBDAV_SYNC_CONFIG_STATE, config);
+        reportAsyncFailure(setLocalState(WEBDAV_SYNC_CONFIG_STATE, config), 'Persisting WebDAV sync configuration failed.');
         return state
           .set({
             [WEBDAV_SYNC_CONFIG_STATE]: config
@@ -1708,7 +1726,7 @@ type BackgroundExtensionRuntime = {
       })
       .catch((error: unknown) => {
         recordWebDavSyncFailure('upload', error, true);
-        return Promise.reject(error);
+        throw error;
       });
   }
 
@@ -1773,7 +1791,7 @@ type BackgroundExtensionRuntime = {
       if (!previousStatus?.needsDirection) {
         clearWebDavSyncStatus();
       }
-      setLocalState(WEBDAV_SYNC_CONFIG_STATE, config);
+      reportAsyncFailure(setLocalState(WEBDAV_SYNC_CONFIG_STATE, config), 'Persisting WebDAV sync configuration failed.');
       return ensureNoActiveOtherSyncProvider('webdav')
         .then(() =>
           state.set({
@@ -1801,7 +1819,7 @@ type BackgroundExtensionRuntime = {
         })
         .catch((error: unknown) => {
           recordWebDavSyncFailure(args?.mode === 'download' ? 'download' : 'upload', error, wasWebDavSyncEnabled);
-          return Promise.reject(error);
+          throw error;
         });
     });
   }
@@ -1889,10 +1907,10 @@ type BackgroundExtensionRuntime = {
       if (current.profileType === 'VirtualProfile') {
         const realCurrentName = current.defaultProfileName;
         currentName += ` [${dispName(realCurrentName)}]`;
-        current = options.profile(realCurrentName) as BackgroundProfile;
+        current = options.profile(realCurrentName);
       }
     }
-    const details = options.printProfile(current) as unknown as string;
+    const details = options.printProfile(current) as string;
     let title;
     let shortTitle;
     if (currentName) {
@@ -2169,10 +2187,10 @@ type BackgroundExtensionRuntime = {
     let target: object;
     if (request.method === 'getLog') {
       target = logApi;
-      method = logApi.getLog;
+      method = logApi.getLog.bind(logApi);
     } else if (request.method === 'getState') {
       target = state;
-      method = state.get;
+      method = state.get.bind(state);
     } else if (request.method === 'setState') {
       target = state;
       method = (itemsOrName: Record<string, unknown> | string, value?: unknown) => {
@@ -2190,7 +2208,7 @@ type BackgroundExtensionRuntime = {
       request.method === 'resolveOptionsHandoff'
     ) {
       target = optionsHandoffApi;
-      method = optionsHandoffApi[request.method];
+      method = optionsHandoffApi[request.method].bind(optionsHandoffApi);
     } else if (
       request.method === 'getWebDavSyncConfig' ||
       request.method === 'resetOptionsSync' ||
@@ -2201,13 +2219,13 @@ type BackgroundExtensionRuntime = {
       request.method === 'testWebDavSync'
     ) {
       target = syncApi;
-      method = syncApi[request.method];
+      method = syncApi[request.method].bind(syncApi);
     } else if (request.method === 'reset') {
       target = optionsImportApi;
-      method = optionsImportApi.reset;
+      method = optionsImportApi.reset.bind(optionsImportApi);
     } else {
       target = options;
-      method = options[request.method];
+      method = options[request.method].bind(options);
     }
     if (typeof method !== 'function') {
       return null;
@@ -2296,7 +2314,7 @@ type BackgroundExtensionRuntime = {
     port.onDisconnect.addListener(() => {
       delete optionsHandoffPorts[tabId];
       for (const handoffId in optionsHandoffs) {
-        if (!hasProp.call(optionsHandoffs, handoffId)) continue;
+        if (!hasProp(optionsHandoffs, handoffId)) continue;
         const handoff = optionsHandoffs[handoffId];
         if (handoff.sourceTabId === tabId) {
           const reject = handoff.reject;
@@ -2368,7 +2386,7 @@ type BackgroundExtensionRuntime = {
               if (backgroundRequest.method === 'updateProfile' && isRecord(result)) {
                 const encodedResult: Record<string, unknown> = {};
                 for (const key in result) {
-                  if (!hasProp.call(result, key)) continue;
+                  if (!hasProp(result, key)) continue;
                   const value = result[key];
                   encodedResult[key] = encodeError(value);
                 }
@@ -2401,4 +2419,6 @@ type BackgroundExtensionRuntime = {
   }
 
   resolveBackgroundStartup();
-})();
+})().catch((error: unknown) => {
+  console.error('Background initialization failed:', error);
+});

@@ -240,12 +240,15 @@ function ruleListSourceErrorMessage(error?: SwitchRuleSourceState['error']) {
     case 'resultNotEnabled':
       return message('ruleList_error_resultNotEnabled', fields.message || "Missing '@with result' directive!");
     case 'unknownProfile': {
-      const profile = String(fields.profile ?? fields.args?.[0] ?? '');
+      const profileValue = fields.profile ?? fields.args?.[0];
+      const profile = typeof profileValue === 'string' || typeof profileValue === 'number' ? String(profileValue) : '';
       return message('ruleList_error_unknownProfile', fields.message || `Unknown profile: ${profile}`, profile);
     }
     case 'missingResultProfile': {
-      const lineNo = String(fields.sourceLineNo ?? fields.args?.[0] ?? '');
-      const source = String(fields.source ?? fields.args?.[1] ?? '');
+      const lineValue = fields.sourceLineNo ?? fields.args?.[0];
+      const sourceValue = fields.source ?? fields.args?.[1];
+      const lineNo = typeof lineValue === 'string' || typeof lineValue === 'number' ? String(lineValue) : '';
+      const source = typeof sourceValue === 'string' ? sourceValue : '';
       return message(
         'ruleList_error_missingResultProfile',
         lineNo || source ? `Missing result profile name at Line ${lineNo}: ${source}` : fields.message || 'Missing result profile name.',
@@ -253,8 +256,10 @@ function ruleListSourceErrorMessage(error?: SwitchRuleSourceState['error']) {
       );
     }
     case 'invalidRule': {
-      const lineNo = String(fields.sourceLineNo ?? fields.args?.[0] ?? '');
-      const source = String(fields.source ?? fields.args?.[1] ?? '');
+      const lineValue = fields.sourceLineNo ?? fields.args?.[0];
+      const sourceValue = fields.source ?? fields.args?.[1];
+      const lineNo = typeof lineValue === 'string' || typeof lineValue === 'number' ? String(lineValue) : '';
+      const source = typeof sourceValue === 'string' ? sourceValue : '';
       return message(
         'ruleList_error_invalidRule',
         lineNo || source ? `Invalid rule at Line ${lineNo}: ${source}` : fields.message || 'Invalid rule.',
@@ -269,7 +274,7 @@ function ruleListSourceErrorMessage(error?: SwitchRuleSourceState['error']) {
         fields.message || 'Legacy Proxy Switchy! rule list format is no longer supported.'
       );
     default:
-      return fields.message || String(error);
+      return fields.message || (error instanceof Error ? error.message : 'Unknown profile error.');
   }
 }
 

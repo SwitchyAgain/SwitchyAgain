@@ -62,7 +62,7 @@ export function modeFromHash(hash = location.hash): PopupMode {
 }
 
 export function profileKey(profileName?: string): ProfileKey | undefined {
-  return profileName ? (`+${profileName}` as ProfileKey) : undefined;
+  return profileName ? `+${profileName}` : undefined;
 }
 
 export function profileFromMap(availableProfiles?: ProfileMap, profileName?: string) {
@@ -170,7 +170,7 @@ export function popupProfileFromExplanation(state: PopupState, profile?: Request
 }
 
 export function requestHostname(url: unknown) {
-  const rawUrl = String(url || '');
+  const rawUrl = typeof url === 'string' ? url : '';
   try {
     const parsed = new URL(rawUrl);
     return parsed.hostname || parsed.host || rawUrl;

@@ -1,7 +1,7 @@
 /* @module @switchyagain/extension-runtime/options */
 declare const options: Record<string, unknown> | null | undefined;
 
-import {patch as patchJson} from 'jsondiffpatch';
+import {patch as patchJson, type Delta} from 'jsondiffpatch';
 import ProxyEngineImpl from '@switchyagain/proxy-engine';
 import defaultOptions from './default_options';
 import {IncompatibleOptionsSyncError} from './errors';
@@ -51,7 +51,7 @@ class NoOptionsError extends Error {
 const ProxyEngine = ProxyEngineImpl as ProxyEngineModule;
 
 const attachedRuleListPrefix = '__ruleListOf_';
-const hasProp = Object.prototype.hasOwnProperty;
+const hasProp = (value: object, key: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(value, key);
 const optionNumber = (value: unknown) => Number(value);
 const supportedUiLocales = new Set(['en', 'zh-Hans', 'zh-Hant', 'es', 'ru', 'cs', 'fa']);
 const supportedUiThemes = new Set(['light', 'dark', 'system']);
@@ -415,11 +415,11 @@ class Options {
   static schema = OPTIONS_SCHEMA;
   static version = OPTIONS_VERSION;
 
-  static validateSyncOptions(options: OptionsData) {
+  static validateSyncOptions(this: void, options: OptionsData) {
     return isCurrentOrEmptySyncOptions(options);
   }
 
-  static validateSyncChanges(changes: StorageChanges) {
+  static validateSyncChanges(this: void, changes: StorageChanges) {
     return areCompatibleSyncChanges(changes);
   }
 
@@ -451,7 +451,7 @@ class Options {
    * @param {{}} key The key of the options
    * @returns {{}} The transformed value
    */
-  static transformValueForSync(value: StorageValue, key: string): StorageValue {
+  static transformValueForSync(this: void, value: StorageValue, key: string): StorageValue {
     if (key[0] === '+') {
       const source = value as ProfileLike;
       if (ProxyEngine.Profiles.updateUrl(source)) {
@@ -486,7 +486,7 @@ class Options {
     this._tempProfileRules = {};
     this._tempProfileRulesByProfile = {};
     if (options == null) {
-      this.init();
+      this.ready = this.init();
     } else {
       this.ready = this._storage
         .remove()
@@ -494,6 +494,13 @@ class Options {
         .then(() => this.init());
     }
   }
+
+  private reportAsyncFailure(task: unknown, context: string): void {
+    void Promise.resolve(task).catch((error: unknown) => {
+      this.log.error(`${context} failed:`, error);
+    });
+  }
+
   /**
    * Attempt to load options from local and remote storage.
    * @param {?{}} args Extra arguments
@@ -520,21 +527,24 @@ class Options {
       loadRaw = Promise.resolve(options);
     } else if (!(this.sync != null && this.sync.enabled)) {
       if (this.sync == null) {
-        this._state.set({
-          syncOptions: 'unsupported'
-        });
+        loadRaw = this._state
+          .set({
+            syncOptions: 'unsupported'
+          })
+          .then(() => this._storage.get(null));
+      } else {
+        loadRaw = this._storage.get(null);
       }
-      loadRaw = this._storage.get(null);
     } else {
       const sync = this.sync;
       if (sync == null) {
         loadRaw = this._storage.get(null);
       } else {
-        this._state.set({
-          syncOptions: 'sync'
-        });
-        loadRaw = sync
-          .copyTo(this._storage)
+        loadRaw = this._state
+          .set({
+            syncOptions: 'sync'
+          })
+          .then(() => sync.copyTo(this._storage))
           .catch((error: unknown) => {
             if (error instanceof IncompatibleOptionsSyncError) {
               sync.enabled = false;
@@ -543,7 +553,7 @@ class Options {
               });
             }
             if (!(error instanceof Storage.StorageUnavailableError)) {
-              return Promise.reject(error);
+              throw error;
             }
             console.error('Warning: Sync storage is not available in this ' + 'browser! Disabling options sync.');
             if (typeof this._syncWatchStop === 'function') {
@@ -591,88 +601,97 @@ class Options {
             if (sync == null) {
               return loadedOptions;
             }
-            this._state.set({
-              syncOptions: 'conflict'
-            });
-            return sync.storage.get(['schema', 'version']).then((remoteOptions) => {
-              if (!isCurrentOptions(remoteOptions)) {
-                if (preserveSyncEnabledState()) {
+            return this._state
+              .set({
+                syncOptions: 'conflict'
+              })
+              .then(() => sync.storage.get(['schema', 'version']))
+              .then((remoteOptions) => {
+                if (!isCurrentOptions(remoteOptions)) {
+                  if (preserveSyncEnabledState()) {
+                    return this._state.set({
+                      syncOptions: 'sync'
+                    });
+                  }
                   return this._state.set({
-                    syncOptions: 'sync'
+                    syncOptions: 'pristine'
                   });
                 }
-                return this._state.set({
-                  syncOptions: 'pristine'
-                });
-              }
-            });
+              });
           })
           .then(() => loadedOptions);
       })
       .catch((e: unknown) => {
         if (!(retry > 0)) {
-          return Promise.reject(e);
+          throw e;
         }
         const getFallbackOptions = Promise.resolve().then(() => {
           if (e instanceof NoOptionsError) {
-            this._state
+            return this._state
               .get({
                 firstRun: 'new',
                 'web.switchGuide': 'showOnFirstUse'
               })
               .then((items) => {
                 return this._state.set(items);
-              });
-            const sync = this.sync;
-            if (sync == null) {
-              return null;
-            }
-            return this._state
-              .get({
-                syncOptions: ''
               })
-              .then((arg1) => {
-                const syncOptions = arg1.syncOptions;
-                if (syncOptions === 'conflict') {
-                  return;
+              .then(() => {
+                const sync = this.sync;
+                if (sync == null) {
+                  return null;
                 }
-                return sync.storage
-                  .get(null)
-                  .then((remoteOptions) => {
-                    if (!isCurrentOptions(remoteOptions)) {
-                      if (preserveSyncEnabledState()) {
-                        this._state.set({
-                          syncOptions: 'sync'
-                        });
-                        return null;
-                      }
-                      this._state.set({
-                        syncOptions: 'pristine'
-                      });
-                      return null;
-                    } else {
-                      this._state.set({
-                        syncOptions: 'sync'
-                      });
-                      sync.enabled = true;
-                      this.log.log('Options#loadOptions::fromSync', remoteOptions);
-                      return remoteOptions;
-                    }
+                return this._state
+                  .get({
+                    syncOptions: ''
                   })
-                  .catch((): null => {
-                    return null;
+                  .then((arg1) => {
+                    const syncOptions = arg1.syncOptions;
+                    if (syncOptions === 'conflict') {
+                      return;
+                    }
+                    return sync.storage
+                      .get(null)
+                      .then((remoteOptions) => {
+                        if (!isCurrentOptions(remoteOptions)) {
+                          if (preserveSyncEnabledState()) {
+                            return this._state
+                              .set({
+                                syncOptions: 'sync'
+                              })
+                              .then(() => null);
+                          }
+                          return this._state
+                            .set({
+                              syncOptions: 'pristine'
+                            })
+                            .then(() => null);
+                        }
+                        return this._state
+                          .set({
+                            syncOptions: 'sync'
+                          })
+                          .then(() => {
+                            sync.enabled = true;
+                            this.log.log('Options#loadOptions::fromSync', remoteOptions);
+                            return remoteOptions;
+                          });
+                      })
+                      .catch((): null => {
+                        return null;
+                      });
                   });
               });
           } else {
             this.log.error(e instanceof Error ? e.stack : e);
             if (preserveSyncEnabledState()) {
-              this._state.set({
-                syncOptions: 'sync'
-              });
+              return this._state
+                .set({
+                  syncOptions: 'sync'
+                })
+                .then(() => null);
             } else {
-              this._state.remove(['syncOptions']);
+              return this._state.remove(['syncOptions']).then(() => null);
             }
-            return null;
           }
         });
         return getFallbackOptions.then((fallbackOptions) => {
@@ -814,12 +833,12 @@ class Options {
       currentOptions['-backupFilename'] = backupFilename;
     }
     const profileScopes = normalizeProfileScopes(currentOptions['-profileScopes']);
-    if (!profileScopeSettingsEqual(profileScopes, currentOptions['-profileScopes'] as ProfileScopeSettings)) {
+    if (!profileScopeSettingsEqual(profileScopes, currentOptions['-profileScopes'])) {
       changes['-profileScopes'] = profileScopes;
       currentOptions['-profileScopes'] = profileScopes;
     }
     const profileScopeAssignments = normalizeProfileScopeAssignments(currentOptions['-profileScopeAssignments']);
-    if (!profileScopeAssignmentsEqual(profileScopeAssignments, currentOptions['-profileScopeAssignments'] as ProfileScopeAssignments)) {
+    if (!profileScopeAssignmentsEqual(profileScopeAssignments, currentOptions['-profileScopeAssignments'])) {
       changes['-profileScopeAssignments'] = profileScopeAssignments;
       currentOptions['-profileScopeAssignments'] = profileScopeAssignments;
     }
@@ -848,20 +867,21 @@ class Options {
       if (this.sync != null) {
         this.sync.enabled = false;
       }
-      this._state.remove(['syncOptions']);
-      return this._storage
-        .remove()
-        .then(() => {
-          return this._storage.set(opt);
-        })
+      return this._state
+        .remove(['syncOptions'])
+        .then(() => this._storage.remove())
+        .then(() => this._storage.set(opt))
         .then(() => {
           if (preserveProfileName && !opt['-startupProfileName'] && ProxyEngine.Profiles.byName(preserveProfileName, opt)) {
-            this._state.set({
-              currentProfileName: preserveProfileName,
-              isSystemProfile: preserveProfileName === 'system'
-            });
+            return this._state
+              .set({
+                currentProfileName: preserveProfileName,
+                isSystemProfile: preserveProfileName === 'system'
+              })
+              .then(() => this.init());
+          } else {
+            return this.init();
           }
-          return this.init();
         });
     });
   }
@@ -940,7 +960,7 @@ class Options {
    * @returns {Promise<OptionsData>} The updated options
    */
 
-  patch(patch: Record<string, any> | null | undefined): Promise<unknown> | void {
+  patch(patch: Record<string, Delta> | null | undefined): Promise<unknown> | void {
     if (!patch) {
       return;
     }
@@ -948,9 +968,9 @@ class Options {
     this._options = patchJson(this._options, patch) as OptionsData;
     const changes: StorageChanges = {};
     for (const key in patch) {
-      if (!hasProp.call(patch, key)) continue;
+      if (!hasProp(patch, key)) continue;
       const delta = patch[key];
-      if (delta.length === 3 && delta[1] === 0 && delta[2] === 0) {
+      if (Array.isArray(delta) && delta.length === 3 && delta[1] === 0 && delta[2] === 0) {
         changes[key] = void 0;
       } else {
         changes[key] = this._options[key];
@@ -965,7 +985,7 @@ class Options {
     let profilesChanged = false;
     let currentProfileAffected: false | 'removed' | 'changed' = false;
     for (const key in changes) {
-      if (!hasProp.call(changes, key)) continue;
+      if (!hasProp(changes, key)) continue;
       const value = changes[key];
       if (typeof value === 'undefined') {
         delete this._options[key];
@@ -1001,33 +1021,35 @@ class Options {
         profilesChanged = true;
       }
     }
+    let profileUpdate: Promise<unknown> = Promise.resolve();
     switch (currentProfileAffected) {
       case 'removed':
-        this.applyProfile(this.fallbackProfileName);
+        profileUpdate = this.applyProfile(this.fallbackProfileName);
         break;
       case 'changed':
-        this.applyProfile(this._currentProfileName, {
+        profileUpdate = this.applyProfile(this._currentProfileName, {
           update: false
         });
         break;
       default:
         if (profilesChanged) {
-          this._setAvailableProfiles();
+          profileUpdate = this._setAvailableProfiles();
         }
     }
-    if (args != null && args.persist != null ? args.persist : true) {
-      if (this.sync != null && this.sync.enabled) {
-        this.sync.requestPush(changes);
+    return profileUpdate.then(() => {
+      if (args != null && args.persist != null ? args.persist : true) {
+        if (this.sync != null && this.sync.enabled) {
+          this.sync.requestPush(changes);
+        }
+        for (const key of removed) {
+          delete changes[key];
+        }
+        return this._storage.set(changes).then(() => {
+          return this._storage.remove(removed).then(() => this._options);
+        });
       }
-      for (const key of removed) {
-        delete changes[key];
-      }
-      return this._storage.set(changes).then(() => {
-        this._storage.remove(removed);
-        return this._options;
-      });
-    }
-    return Promise.resolve(this._options);
+      return this._options;
+    });
   };
 
   optionAffectsAppliedProfile(_key: string): boolean {
@@ -1052,80 +1074,103 @@ class Options {
   }
 
   _watch(): StopWatching {
-    const handler = (changes?: StorageChanges): unknown => {
+    const handleAsync = (task: unknown): void => {
+      Promise.resolve(task).catch((error: unknown) => this.log.error('Options#watch task failed:', error));
+    };
+    const handler = (changes?: StorageChanges): void => {
       if (changes) {
-        this._setOptions(changes, {
-          checkRevision: true,
-          persist: false
-        });
+        handleAsync(
+          this._setOptions(changes, {
+            checkRevision: true,
+            persist: false
+          })
+        );
       } else {
         changes = this._options;
       }
       const refresh = changes['-refreshOnProfileChange'];
       if (refresh != null) {
-        this._state.set({
-          refreshOnProfileChange: refresh
-        });
+        handleAsync(
+          this._state.set({
+            refreshOnProfileChange: refresh
+          })
+        );
       }
       if (changes['-uiLocale'] != null || changes === this._options) {
-        this._state.set({
-          uiLocale: this._options['-uiLocale']
-        });
+        handleAsync(
+          this._state.set({
+            uiLocale: this._options['-uiLocale']
+          })
+        );
       }
       if (changes['-uiTheme'] != null || changes === this._options) {
-        this._state.set({
-          uiTheme: this._options['-uiTheme']
-        });
+        handleAsync(
+          this._state.set({
+            uiTheme: this._options['-uiTheme']
+          })
+        );
       }
       if (changes['-profileGroupsEnabled'] != null || changes['-profileGroups'] != null || changes === this._options) {
-        this._state.set({
-          profileGroupsEnabled: this._options['-profileGroupsEnabled'] === true,
-          profileGroups: Array.isArray(this._options['-profileGroups']) ? this._options['-profileGroups'] : []
-        });
-        this._setAvailableProfiles();
+        handleAsync(
+          this._state.set({
+            profileGroupsEnabled: this._options['-profileGroupsEnabled'] === true,
+            profileGroups: Array.isArray(this._options['-profileGroups']) ? this._options['-profileGroups'] : []
+          })
+        );
+        handleAsync(this._setAvailableProfiles());
       }
-      if (hasProp.call(changes, '-showPopupAddCondition') || changes === this._options) {
-        this._state.set({
-          showPopupAddCondition: defaultEnabledOption(this._options['-showPopupAddCondition'])
-        });
+      if (hasProp(changes, '-showPopupAddCondition') || changes === this._options) {
+        handleAsync(
+          this._state.set({
+            showPopupAddCondition: defaultEnabledOption(this._options['-showPopupAddCondition'])
+          })
+        );
       }
-      if (hasProp.call(changes, '-showPopupAddTempRule') || changes === this._options) {
-        this._state.set({
-          showPopupAddTempRule: defaultEnabledOption(this._options['-showPopupAddTempRule'])
-        });
+      if (hasProp(changes, '-showPopupAddTempRule') || changes === this._options) {
+        handleAsync(
+          this._state.set({
+            showPopupAddTempRule: defaultEnabledOption(this._options['-showPopupAddTempRule'])
+          })
+        );
       }
       if (Object.prototype.hasOwnProperty.call(changes, '-showExternalProfile')) {
         let showExternal = changes['-showExternalProfile'];
         if (showExternal == null) {
           showExternal = true;
-          this._setOptions(
-            {
-              '-showExternalProfile': true
-            },
-            {
-              persist: true
-            }
+          handleAsync(
+            this._setOptions(
+              {
+                '-showExternalProfile': true
+              },
+              {
+                persist: true
+              }
+            )
           );
         }
-        this._state.set({
-          showExternalProfile: showExternal
-        });
+        handleAsync(
+          this._state.set({
+            showExternalProfile: showExternal
+          })
+        );
       }
       let quickSwitchProfiles = changes['-quickSwitchProfiles'] as string[] | undefined;
       quickSwitchProfiles = this._cleanUpQuickSwitchProfiles(quickSwitchProfiles);
       if (changes['-enableQuickSwitch'] != null || quickSwitchProfiles != null) {
-        this.reloadQuickSwitch();
+        handleAsync(this.reloadQuickSwitch());
       }
       if (changes['-profileScopeBadge'] != null) {
-        this.badgeStateChanged();
+        handleAsync(this.badgeStateChanged());
       }
       if (changes['-systemProxyIconForDarkToolbar'] != null && this.isSystem()) {
-        this.currentProfileChanged('interface');
+        handleAsync(this.currentProfileChanged('interface'));
       }
       if (changes['-downloadInterval'] != null) {
-        this.schedule('updateProfile', this._options['-downloadInterval'], () => {
-          return this.updateProfile();
-        });
+        handleAsync(
+          this.schedule('updateProfile', this._options['-downloadInterval'], () => {
+            return this.updateProfile();
+          })
+        );
       }
       if (
         changes['-monitorWebRequests'] != null ||
@@ -1137,18 +1182,20 @@ class Options {
         let monitorWebRequests = this._options['-monitorWebRequests'];
         if (monitorWebRequests == null) {
           monitorWebRequests = true;
-          this._setOptions(
-            {
-              '-monitorWebRequests': true
-            },
-            {
-              persist: true
-            }
+          handleAsync(
+            this._setOptions(
+              {
+                '-monitorWebRequests': true
+              },
+              {
+                persist: true
+              }
+            )
           );
         }
         const routeInfoEnabled = this._options['-routeInfoEnabled'] !== false;
         const routeInfoRequestDetailsEnabled = this._options['-routeInfoRequestDetailsEnabled'] === true;
-        return this.setMonitorWebRequests(routeInfoEnabled && (monitorWebRequests || routeInfoRequestDetailsEnabled));
+        handleAsync(this.setMonitorWebRequests(routeInfoEnabled && (monitorWebRequests || routeInfoRequestDetailsEnabled)));
       }
     };
     handler();
@@ -1175,13 +1222,16 @@ class Options {
       return true;
     });
     if (validQuickSwitchProfiles.length !== quickSwitchProfiles.length) {
-      this._setOptions(
-        {
-          '-quickSwitchProfiles': validQuickSwitchProfiles
-        },
-        {
-          persist: true
-        }
+      this.reportAsyncFailure(
+        this._setOptions(
+          {
+            '-quickSwitchProfiles': validQuickSwitchProfiles
+          },
+          {
+            persist: true
+          }
+        ),
+        'Options#_cleanUpQuickSwitchProfiles'
       );
     }
     return validQuickSwitchProfiles;
@@ -1346,12 +1396,15 @@ class Options {
     this._currentProfileName = profile.name || profileName;
     this._isSystem = (options != null ? options.system : void 0) || profile.profileType === 'SystemProfile';
     this._watchingProfiles = this._watchingProfilesFor(profile);
-    this._state.set({
-      currentProfileName: this._currentProfileName,
-      isSystemProfile: this._isSystem,
-      currentProfileCanAddRule: profile.rules != null && profile.profileType !== 'VirtualProfile'
-    });
-    this._setAvailableProfiles();
+    this.reportAsyncFailure(
+      this._state.set({
+        currentProfileName: this._currentProfileName,
+        isSystemProfile: this._isSystem,
+        currentProfileCanAddRule: profile.rules != null && profile.profileType !== 'VirtualProfile'
+      }),
+      'Options#applyProfile state update'
+    );
+    this.reportAsyncFailure(this._setAvailableProfiles(), 'Options#applyProfile available profiles update');
     this.currentProfileChanged(options != null ? options.reason : void 0);
     if (options != null && options.proxy === false) {
       return Promise.resolve();
@@ -1374,7 +1427,7 @@ class Options {
       const removedKeys: string[] = [];
       const ref = this._tempProfileRulesByProfile;
       for (const key in ref) {
-        if (!hasProp.call(ref, key)) continue;
+        if (!hasProp(ref, key)) continue;
         const list = ref[key];
         if (!ProxyEngine.Profiles.byKey(key, this._options)) {
           removedKeys.push(key);
@@ -1636,7 +1689,7 @@ class Options {
     }
     const changes = this._replaceRefChanges(fromName, toName);
     for (const key in changes) {
-      if (!hasProp.call(changes, key)) continue;
+      if (!hasProp(changes, key)) continue;
       const value = changes[key];
       this._options[key] = value;
     }
@@ -1645,7 +1698,8 @@ class Options {
       if (this._currentProfileName === fromName) {
         this._currentProfileName = toName;
       }
-      this.applyProfile(this._currentProfileName);
+      const applyProfile = this.applyProfile(this._currentProfileName);
+      return this._setOptions(changes).then((updatedOptions) => applyProfile.then(() => updatedOptions));
     }
     return this._setOptions(changes);
   }
@@ -1671,7 +1725,7 @@ class Options {
     changes[ProxyEngine.Profiles.nameAsKey(profile)] = profile;
     this._replaceRefChanges(fromName, toName, changes);
     for (const key in changes) {
-      if (!hasProp.call(changes, key)) continue;
+      if (!hasProp(changes, key)) continue;
       const value = changes[key];
       this._options[key] = value;
     }
@@ -1682,7 +1736,8 @@ class Options {
       if (this._currentProfileName === fromName) {
         this._currentProfileName = toName;
       }
-      this.applyProfile(this._currentProfileName);
+      const applyProfile = this.applyProfile(this._currentProfileName);
+      return this._setOptions(changes).then((updatedOptions) => applyProfile.then(() => updatedOptions));
     }
     return this._setOptions(changes);
   }
@@ -1907,25 +1962,28 @@ class Options {
       try {
         return ProxyEngine.Conditions.str(condition);
       } catch (_error) {
-        if (condition.pattern != null) {
-          return String(condition.pattern);
+        if (typeof condition.pattern === 'string') {
+          return condition.pattern;
         }
       }
     }
     if (typeof condition === 'string') {
       return condition;
     }
-    return String(condition);
+    if (typeof condition === 'number' || typeof condition === 'boolean' || typeof condition === 'bigint') {
+      return String(condition);
+    }
+    return undefined;
   }
 
   _requestForExplanation(input?: string | ExplainRequestArgs): Record<string, unknown> {
     const requestInput = typeof input === 'string' ? {url: input} : input || {};
     const request = requestInput.request ? {...requestInput.request} : {};
     const url =
-      request.url != null
-        ? normalizeExplainUrl(String(request.url))
-        : requestInput.url != null
-          ? normalizeExplainUrl(String(requestInput.url))
+      typeof request.url === 'string'
+        ? normalizeExplainUrl(request.url)
+        : typeof requestInput.url === 'string'
+          ? normalizeExplainUrl(requestInput.url)
           : '';
     if (!url) {
       throw new Error('URL is required.');
@@ -2068,7 +2126,7 @@ class Options {
         profile: this._profileForExplanation(profile, tempRulesActive && profile === this._tempProfile ? '__temporary' : undefined),
         targetProfile: this._profileForExplanation(targetProfile, profileName),
         condition: this._conditionForExplanation(rule.condition),
-        source: rule.source != null ? String(rule.source) : undefined,
+        source: typeof rule.source === 'string' ? rule.source : undefined,
         isTempRule: !!rule.isTempRule
       });
       if (!targetProfile) {
@@ -2230,14 +2288,14 @@ class Options {
       if (profile.color == null) {
         profile.color = '#49afcd';
       }
-      this._state.set({
+      this.currentProfileChanged('external');
+      return this._state.set({
         currentProfileName: '',
         externalProfile: profile,
         scopeAssignableProfiles: [],
         validResultProfiles: [],
         currentProfileCanAddRule: false
       });
-      this.currentProfileChanged('external');
     }
   }
 
@@ -2262,8 +2320,9 @@ class Options {
       .then((arg) => {
         const syncOptions = arg.syncOptions;
         if (!enabled) {
+          let conflictStateUpdate: Promise<unknown> | undefined;
           if (syncOptions === 'sync') {
-            this._state.set({
+            conflictStateUpdate = this._state.set({
               syncOptions: 'conflict'
             });
           }
@@ -2272,7 +2331,7 @@ class Options {
             this._syncWatchStop();
           }
           this._syncWatchStop = null;
-          return;
+          return conflictStateUpdate;
         }
         if (syncOptions === 'conflict') {
           if (!(args != null ? args.force : void 0)) {
@@ -2327,10 +2386,12 @@ class Options {
       this._syncWatchStop();
     }
     this._syncWatchStop = null;
-    this._state.set({
-      syncOptions: 'conflict'
-    });
-    return this.sync.storage.remove().then(() => {
+    return Promise.all([
+      this._state.set({
+        syncOptions: 'conflict'
+      }),
+      this.sync.storage.remove()
+    ]).then(() => {
       return this._state.set({
         syncOptions: 'pristine'
       });

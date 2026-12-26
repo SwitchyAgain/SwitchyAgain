@@ -9,6 +9,17 @@ import type {ProxyCondition, ProxyImplInstance, ProxyProfile, ProxyRequestDetail
 
 const ProxyEngine = ExtensionRuntime.ProxyEngine;
 
+type ProfileMatchRule = {profileName?: string | null};
+type ProfileMatchTuple = [string, unknown?, unknown?, unknown?];
+type ProfileMatchResult = ProfileMatchRule | ProfileMatchTuple | undefined;
+type ProfileLookupApi = {
+  byName(name: string, options: Record<string, unknown>): ProxyProfile | undefined;
+  byKey(key: string, options: Record<string, unknown>): ProxyProfile | undefined;
+  match(profile: ProxyProfile, request: Record<string, unknown>): ProfileMatchResult;
+  nameAsKey(name: string | ProxyProfile): string;
+};
+const ProfileApi = ProxyEngine.Profiles as ProfileLookupApi;
+
 const LINK_PROFILE_CONTEXT_MENU_ROOT_ID = 'openLinkInNewTabWithProfile';
 const SWITCH_PROFILE_CONTEXT_MENU_ROOT_ID = 'switchProfile';
 const SWITCH_PROFILE_CONTEXT_MENU_ITEM_PREFIX = `${SWITCH_PROFILE_CONTEXT_MENU_ROOT_ID}:`;
@@ -406,7 +417,7 @@ function normalizeProfileScopeAssignments(value: unknown): ProfileScopeAssignmen
       }
       const rule: ProfileScopeRule = {
         ...rawRule,
-        condition: {...rawRule.condition} as ProxyCondition,
+        condition: {...rawRule.condition},
         profileName: rawRule.profileName
       };
       if (typeof rawRule.note !== 'string') {
@@ -589,7 +600,7 @@ function effectiveNetworkRequestIgnoreList(options: Record<string, unknown>) {
 function routeInfoIgnoreRuleMatches(url: string, pattern: string) {
   try {
     const conditionType = pattern.indexOf('://') >= 0 || pattern.indexOf('/') >= 0 ? 'UrlWildcardCondition' : 'HostWildcardCondition';
-    const request = ProxyEngine.Conditions.requestFromUrl(url) as Record<string, unknown>;
+    const request = ProxyEngine.Conditions.requestFromUrl(url);
     return Boolean(
       (ProxyEngine.Conditions as {match?: (condition: Record<string, unknown>, request: Record<string, unknown>) => boolean}).match?.(
         {
@@ -759,8 +770,7 @@ interface ChromeOptions extends RuntimeOptionsBase {}
 
 function defaultUiLocaleFromBrowser(language?: string) {
   if (language == null) {
-    const getUILanguage = chrome.i18n && chrome.i18n.getUILanguage;
-    language = typeof getUILanguage === 'function' ? getUILanguage.call(chrome.i18n) : '';
+    language = chrome.i18n && typeof chrome.i18n.getUILanguage === 'function' ? chrome.i18n.getUILanguage() : '';
   }
   const normalized = language.replace(/_/g, '-').toLowerCase();
   if (normalized === 'zh' || normalized.startsWith('zh-hans') || normalized.startsWith('zh-cn') || normalized.startsWith('zh-sg')) {
@@ -864,7 +874,9 @@ class ChromeOptions extends ExtensionRuntime.Options {
     this._alarms = null;
     this._onLinkProfileContextMenuClicked = this._onLinkProfileContextMenuClicked.bind(this);
     this._onContextMenuShown = this._onContextMenuShown.bind(this);
-    this.initProfileScopes();
+    this.initProfileScopes().catch((error: unknown) => {
+      this.log.error('Initializing profile scopes failed.', error);
+    });
     this.restoreTabProfileNames();
   }
 
@@ -881,14 +893,15 @@ class ChromeOptions extends ExtensionRuntime.Options {
       (details) => this.profileForScopeRequest(details),
       () => this.scopeProfileNames()
     );
-    this._state.set({
+    const stateUpdate = this._state.set({
       profileScopeCapabilities: this.profileScopeCapabilities(),
       proxyAuthCapabilities: this.proxyImpl.proxyAuthCapabilities,
       proxyDnsCapabilities: this.proxyImpl.proxyDnsCapabilities,
       proxyFeatures: this.proxyImpl.features
     });
-    this.refreshProfileScopeContainers();
+    const containerRefresh = this.refreshProfileScopeContainers();
     this.watchTabProfileContexts();
+    return Promise.all([stateUpdate, containerRefresh]);
   }
 
   private watchTabProfileContexts() {
@@ -1027,7 +1040,9 @@ class ChromeOptions extends ExtensionRuntime.Options {
       this._profileScopeContainerOrder.push(cookieStoreId);
     }
     this._profileScopeContainers[cookieStoreId] = next;
-    this.saveProfileScopeContainers();
+    this.saveProfileScopeContainers().catch((error: unknown) => {
+      this.log.error('Saving profile scope containers failed.', error);
+    });
   }
 
   private profileScopeContainerList() {
@@ -1050,10 +1065,11 @@ class ChromeOptions extends ExtensionRuntime.Options {
 
   private saveProfileScopeContainers() {
     const containers = this.profileScopeContainerList();
-    this._state.set({
-      profileScopeContainers: containers
-    });
-    return containers;
+    return this._state
+      .set({
+        profileScopeContainers: containers
+      })
+      .then(() => containers);
   }
 
   private refreshProfileScopeContainers() {
@@ -1083,7 +1099,8 @@ class ChromeOptions extends ExtensionRuntime.Options {
         this._profileScopeContainerOrder = order;
         return this.saveProfileScopeContainers();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        this.log.error('Loading Firefox container identities failed; using cached containers.', error);
         return this.saveProfileScopeContainers();
       });
   }
@@ -1482,8 +1499,12 @@ class ChromeOptions extends ExtensionRuntime.Options {
     if (contextMenus == null || this._linkProfileContextMenuClickReady) {
       return;
     }
-    contextMenus.onClicked.addListener(this._onLinkProfileContextMenuClicked);
-    contextMenus.onShown?.addListener(this._onContextMenuShown);
+    contextMenus.onClicked.addListener((info, tab) => this._onLinkProfileContextMenuClicked(info, tab));
+    contextMenus.onShown?.addListener((_info, tab) => {
+      Promise.resolve(this._onContextMenuShown(_info, tab)).catch((error: unknown) => {
+        this.log.error('Updating profile scope context menu for shown tab failed.', error);
+      });
+    });
     this._linkProfileContextMenuClickReady = true;
   }
 
@@ -1536,9 +1557,8 @@ class ChromeOptions extends ExtensionRuntime.Options {
   }
 
   private refreshContextMenuItems() {
-    const refresh = chrome.contextMenus?.refresh;
-    if (typeof refresh === 'function') {
-      refresh.call(chrome.contextMenus);
+    if (typeof chrome.contextMenus?.refresh === 'function') {
+      chrome.contextMenus.refresh();
     }
   }
 
@@ -2378,7 +2398,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
   }
 
   private _onContextMenuShown(_info: Record<string, unknown>, tab?: ChromeTab) {
-    this.updateProfileScopeContextMenuForTab(tab);
+    return this.updateProfileScopeContextMenuForTab(tab);
   }
 
   private isHttpLinkUrl(url: unknown): url is string {
@@ -2523,13 +2543,17 @@ class ChromeOptions extends ExtensionRuntime.Options {
         return;
       }
       await new Promise<void>((resolve, reject) => {
-        handlerBehaviorChanged.call(chromeWebRequest, () => {
+        const onComplete = () => {
           if (chrome.runtime.lastError) {
             reject(new Error(this.chromeLastErrorMessage('webRequest.handlerBehaviorChanged')));
             return;
           }
           resolve();
-        });
+        };
+        const result = handlerBehaviorChanged.call(chromeWebRequest, onComplete);
+        if (result != null) {
+          result.then(resolve, reject);
+        }
       });
     } catch (error) {
       this.log.error('Refreshing webRequest handler behavior failed; continuing to open link.', error);
@@ -2636,7 +2660,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
           this.setProfileScope(scopeSelection)
             .then(() => {
               this.reloadContextMenuTabIfEnabled(currentTab);
-              this.updateProfileScopeContextMenuForTab(currentTab);
+              return this.updateProfileScopeContextMenuForTab(currentTab);
             })
             .catch((error: unknown) => {
               this.log.error('Failed to set profile scope from context menu.', error);
@@ -2668,7 +2692,9 @@ class ChromeOptions extends ExtensionRuntime.Options {
     }
     const profileStillAvailable = this.linkProfileContextMenuProfiles().some((profile) => profile.name === selection.profileName);
     if (!profileStillAvailable) {
-      this.updateLinkProfileContextMenu();
+      this.updateLinkProfileContextMenu()?.catch((error: unknown) => {
+        this.log.error('Refreshing link profile context menu failed.', error);
+      });
       return;
     }
     this.openLinkWithProfile(info.linkUrl, tab, selection.profileName, selection.target).catch((error: unknown) => {
@@ -2679,10 +2705,11 @@ class ChromeOptions extends ExtensionRuntime.Options {
   _setAvailableProfiles() {
     const result = super._setAvailableProfiles();
     return result.then((value: unknown) => {
-      this.updateLinkProfileContextMenu();
-      this.updateSwitchProfileContextMenu();
-      this.updateProfileScopeContextMenuForTab();
-      return value;
+      return Promise.all([
+        this.updateLinkProfileContextMenu(),
+        this.updateSwitchProfileContextMenu(),
+        this.updateProfileScopeContextMenuForTab()
+      ]).then(() => value);
     });
   }
 
@@ -2775,7 +2802,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
       }
     }
     const containerProfileName = isFirefoxContainerId(context.cookieStoreId)
-      ? this.validProfileName(assignments.containers[context.cookieStoreId as string])
+      ? this.validProfileName(assignments.containers[context.cookieStoreId])
       : undefined;
     if (scopes.container && containerProfileName) {
       return {
@@ -2800,26 +2827,26 @@ class ChromeOptions extends ExtensionRuntime.Options {
     };
   }
 
-  private profileForScopeRequest(details: ProxyRequestDetails) {
+  private profileForScopeRequest(details: ProxyRequestDetails): ProxyProfile | null | undefined {
     const {profileName, scope} = this.scopeProfileName(details);
     if (scope === 'current') {
       return null;
     }
-    return ProxyEngine.Profiles.byName(profileName, this._options);
+    return ProfileApi.byName(profileName, this._options);
   }
 
   matchProfileFromProfileName(profileName: string, request: Record<string, unknown>) {
     const effectiveOptions = optionsWithProxyExceptions(this._options) as Record<string, unknown>;
-    let profile = this.validProfileName(profileName) ? ProxyEngine.Profiles.byName(profileName, effectiveOptions) : null;
+    let profile = this.validProfileName(profileName) ? ProfileApi.byName(profileName, effectiveOptions) : null;
     if (!profile) {
       return Promise.reject(new Error(`Profile ${profileName} does not exist!`));
     }
     const results: unknown[] = [];
-    let currentProfile = profile;
+    let currentProfile: ProxyProfile | undefined = profile;
     let lastProfile = profile;
     while (currentProfile) {
       lastProfile = currentProfile;
-      const result = ProxyEngine.Profiles.match(currentProfile, request);
+      const result = ProfileApi.match(currentProfile, request);
       if (result == null) {
         break;
       }
@@ -2828,11 +2855,11 @@ class ChromeOptions extends ExtensionRuntime.Options {
       if (Array.isArray(result)) {
         next = result[0];
       } else if (result.profileName) {
-        next = ProxyEngine.Profiles.nameAsKey(result.profileName);
+        next = ProfileApi.nameAsKey(result.profileName);
       } else {
         break;
       }
-      currentProfile = ProxyEngine.Profiles.byKey(next, effectiveOptions);
+      currentProfile = ProfileApi.byKey(next, effectiveOptions);
     }
     return Promise.resolve({
       profile: lastProfile,
@@ -2905,7 +2932,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
     const groupKey = this.groupProfileKey(context.windowId, context.groupId);
     const groupProfileName = groupKey ? this.validProfileName(this._groupProfileNames[groupKey]) : undefined;
     const containerProfileName = isFirefoxContainerId(context.cookieStoreId)
-      ? this.validProfileName(assignments.containers[context.cookieStoreId as string])
+      ? this.validProfileName(assignments.containers[context.cookieStoreId])
       : undefined;
     const windowProfileName = this.validProfileName(
       context.incognito ? assignments.privateDefaultProfileName : assignments.normalDefaultProfileName
@@ -2990,9 +3017,9 @@ class ChromeOptions extends ExtensionRuntime.Options {
       }
       const assignments = this.profileScopeAssignments();
       if (profileName) {
-        assignments.containers[args.cookieStoreId as string] = profileName;
+        assignments.containers[args.cookieStoreId] = profileName;
       } else {
-        delete assignments.containers[args.cookieStoreId as string];
+        delete assignments.containers[args.cookieStoreId];
       }
       return this._setOptions({
         '-profileScopeAssignments': assignments
@@ -3079,8 +3106,7 @@ class ChromeOptions extends ExtensionRuntime.Options {
       });
       if (this.useStaticWindowProfileContextMenu()) {
         return setOptions.then((value: unknown) => {
-          this.updateProfileScopeContextMenuForTab(undefined, {forceRebuild: true});
-          return value;
+          return Promise.resolve(this.updateProfileScopeContextMenuForTab(undefined, {forceRebuild: true})).then(() => value);
         });
       }
       return setOptions;
@@ -3103,13 +3129,15 @@ class ChromeOptions extends ExtensionRuntime.Options {
     }
     this._proxyNotControllable = reason;
     if (reason) {
-      this._state.set({
-        proxyNotControllable: reason
-      });
-      return this.setBadge(badge);
+      return this._state
+        .set({
+          proxyNotControllable: reason
+        })
+        .then(() => this.setBadge(badge));
     }
-    this._state.remove(['proxyNotControllable']);
-    return this.clearBadge();
+    const stateRemoval = this._state.remove(['proxyNotControllable']);
+    this.clearBadge();
+    return stateRemoval;
   }
 
   setBadge(options?: BadgeOptions) {
@@ -3207,11 +3235,18 @@ class ChromeOptions extends ExtensionRuntime.Options {
       if (!this._quickSwitchInit) {
         this._quickSwitchInit = true;
         chrome.action.onClicked.addListener((tab: ChromeTab) => {
-          this.clearBadge();
+          try {
+            this.clearBadge();
+          } catch (error) {
+            this.log.error('Clearing the quick-switch badge failed.', error);
+          }
           if (!this._options['-enableQuickSwitch']) {
-            chrome.tabs.create({
-              url: 'popup/index.html'
-            });
+            chrome.tabs.create(
+              {
+                url: 'popup/index.html'
+              },
+              ignoreChromeLastError
+            );
             return;
           }
           const profiles = this._options['-quickSwitchProfiles'];
@@ -3224,26 +3259,30 @@ class ChromeOptions extends ExtensionRuntime.Options {
           if (typeof nextProfile !== 'string') {
             return;
           }
-          return this.applyProfile(nextProfile).then(() => {
-            if (this._options['-refreshOnProfileChange']) {
-              const url = tabUrl(tab);
-              if (!url) {
-                return;
+          this.applyProfile(nextProfile)
+            .then(() => {
+              if (this._options['-refreshOnProfileChange']) {
+                const url = tabUrl(tab);
+                if (!url) {
+                  return;
+                }
+                if (url.slice(0, 6) === 'chrome') {
+                  return;
+                }
+                if (url.slice(0, 6) === 'about:') {
+                  return;
+                }
+                if (url.slice(0, 4) === 'moz-') {
+                  return;
+                }
+                return chrome.tabs.reload(tab.id, () => {
+                  chrome.runtime.lastError;
+                });
               }
-              if (url.slice(0, 6) === 'chrome') {
-                return;
-              }
-              if (url.slice(0, 6) === 'about:') {
-                return;
-              }
-              if (url.slice(0, 4) === 'moz-') {
-                return;
-              }
-              return chrome.tabs.reload(tab.id, () => {
-                chrome.runtime.lastError;
-              });
-            }
-          });
+            })
+            .catch((error: unknown) => {
+              this.log.error('Quick-switch profile change failed.', error);
+            });
         });
       }
     } else {

@@ -1,3 +1,4 @@
+import {errorMessage} from './error_message';
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {setUiLocale} from './i18n_client';
 import type {RequestExplanation} from './options_client_types';
@@ -552,8 +553,8 @@ export function PopupApp() {
           setPageInfo(nextPageInfo);
         });
       })
-      .catch((err) => {
-        setError(err?.message || String(err));
+      .catch((err: unknown) => {
+        setError(errorMessage(err));
       });
   }, []);
 
@@ -1549,7 +1550,12 @@ function ConditionForm({pageInfo, state, onClose}: {pageInfo?: PageInfo; state: 
   }
 
   return (
-    <form className="condition-form sa-popup-form" onSubmit={submitCondition}>
+    <form
+      className="condition-form sa-popup-form"
+      onSubmit={(event) => {
+        void submitCondition(event);
+      }}
+    >
       <fieldset>
         <legend>
           {popupMessage('popup_addConditionTo', 'Add condition to')}
@@ -1801,7 +1807,9 @@ function RouteInfoForm({
             disabled={saving}
             onCheckedRulesChange={setCheckedIgnoreRules}
             onClose={onClose}
-            onRemove={removeSelectedIgnoreRules}
+            onRemove={() => {
+              void removeSelectedIgnoreRules();
+            }}
             pageInfo={detailPageInfo}
             showCancel={!hasRequestFailures}
           />
@@ -1827,7 +1835,14 @@ function RouteInfoForm({
               {popupMessage('dialog_cancel', 'Cancel')}
             </button>
             {showSubmitRouteInfo && (
-              <button className="btn btn-primary" type="button" disabled={submitDisabled} onClick={submitRouteInfo}>
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={submitDisabled}
+                onClick={() => {
+                  void submitRouteInfo();
+                }}
+              >
                 {submitText}
               </button>
             )}
@@ -1883,7 +1898,12 @@ function ExternalProfileForm({state, onClose}: {state: PopupState; onClose: () =
   }
 
   return (
-    <form className="condition-form sa-popup-form" onSubmit={submitExternal}>
+    <form
+      className="condition-form sa-popup-form"
+      onSubmit={(event) => {
+        void submitExternal(event);
+      }}
+    >
       <fieldset>
         <legend>{popupMessage('popup_externalProfile', 'External Profile')}</legend>
         {error && <p className="sa-popup-alert">{error}</p>}

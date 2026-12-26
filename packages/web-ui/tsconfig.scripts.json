@@ -3,7 +3,7 @@
     "allowJs": false,
     "declaration": false,
     "ignoreDeprecations": "6.0",
-    "module": "none",
+    "module": "preserve",
     "noEmit": false,
     "noImplicitAny": true,
     "noUnusedLocals": true,

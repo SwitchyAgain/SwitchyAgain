@@ -1,6 +1,4 @@
-type ChromeApiCallback<T> = (...callbackArgs: T[]) => void;
-type ChromeApiMethod<T = unknown> = (...args: Array<unknown | ChromeApiCallback<T>>) => void;
-type ChromeApiTarget = Record<string, ChromeApiMethod | unknown>;
+type ChromeApiTarget = Record<string, unknown>;
 
 function chromeRuntimeError() {
   const error = new Error(chrome.runtime.lastError?.message || 'Unknown Chrome API error.');

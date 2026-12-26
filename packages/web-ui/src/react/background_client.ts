@@ -11,6 +11,20 @@ export function runtimeAvailable() {
   return extensionRuntimeAvailable();
 }
 
+function rejectionError(error: unknown): Error {
+  const decoded = decodeBackgroundError(error);
+  if (decoded instanceof Error) {
+    return decoded;
+  }
+  if (typeof decoded === 'string') {
+    return new Error(decoded);
+  }
+  if (decoded != null && typeof decoded === 'object' && 'message' in decoded && typeof decoded.message === 'string') {
+    return new Error(decoded.message);
+  }
+  return new Error('Background request failed.');
+}
+
 export function callBackground<M extends BackgroundMethod>(
   method: M,
   ...args: BackgroundMethodArgs[M]
@@ -24,7 +38,7 @@ export function callBackground<M extends BackgroundMethod>(
         return;
       }
       if (typedResponse?.error) {
-        reject(decodeBackgroundError(typedResponse.error));
+        reject(rejectionError(typedResponse.error));
         return;
       }
       resolve(typedResponse?.result as BackgroundMethodResult[M]);
@@ -48,7 +62,7 @@ export function callBackgroundWithRefresh<M extends BackgroundMethod>(
         return;
       }
       if (typedResponse?.error) {
-        reject(decodeBackgroundError(typedResponse.error));
+        reject(rejectionError(typedResponse.error));
         return;
       }
       resolve(typedResponse?.result as BackgroundMethodResult[M]);
@@ -72,7 +86,7 @@ export function callBackgroundNoReply<M extends BackgroundMethod>(method: M, ...
   );
 }
 
-export function decodeBackgroundError(error: unknown): BackgroundError | unknown {
+export function decodeBackgroundError(error: unknown): unknown {
   const serialized = error as
     | {
         _error?: string;

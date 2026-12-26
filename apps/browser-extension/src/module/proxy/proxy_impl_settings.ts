@@ -15,6 +15,14 @@ import type {
 
 const ProxyEngine = ExtensionRuntime.ProxyEngine;
 
+const Profiles = ProxyEngine.Profiles as {
+  byName(name: string, options?: unknown): ProxyProfile | undefined;
+  create(profile: ProxyProfile): ProxyProfile;
+  each(options: unknown, callback: (key: string, profile: ProxyProfile) => unknown): unknown[];
+  isFileUrl(url?: string | null): boolean;
+  pacResult(proxy?: ProxyServer | null): string;
+};
+
 const FIXED_PROXY_RULE_KEYS = ['proxyForHttp', 'proxyForHttps', 'proxyForWs', 'proxyForWss', 'fallbackProxy', 'singleProxy'] as const;
 
 const PROTOCOL_PROXY_RULE_KEYS = ['proxyForHttp', 'proxyForHttps'] as const;
@@ -101,7 +109,7 @@ class SettingsProxyImpl extends ProxyImpl {
     } else if (profile.profileType === 'PacProfile') {
       config.mode = 'pac_script';
       config.pacScript =
-        !profile.pacScript || ProxyEngine.Profiles.isFileUrl(profile.pacUrl)
+        !profile.pacScript || Profiles.isFileUrl(profile.pacUrl)
           ? {
               url: profile.pacUrl,
               mandatory: true
@@ -149,7 +157,7 @@ class SettingsProxyImpl extends ProxyImpl {
   }
 
   private _profileByName(profileName: unknown, options?: unknown) {
-    return typeof profileName === 'string' && profileName ? ProxyEngine.Profiles.byName(profileName, options) : null;
+    return typeof profileName === 'string' && profileName ? Profiles.byName(profileName, options) : null;
   }
 
   private _applyWindowScopeProfiles(
@@ -194,7 +202,7 @@ class SettingsProxyImpl extends ProxyImpl {
     const rules: ProxyRules = {};
     let protocolProxySet = false;
     for (const protocol of PROTOCOL_PROXY_RULE_KEYS) {
-      const proxy = this._proxyForSettings(profile[protocol] as ProxyServer | undefined);
+      const proxy = this._proxyForSettings(profile[protocol]);
       if (proxy == null) {
         continue;
       }
@@ -249,13 +257,13 @@ class SettingsProxyImpl extends ProxyImpl {
   private _fixedProfileNeedsPacScript(profile: ProxyProfile) {
     const fallbackIsDirect = this._isDirectProxy(profile.fallbackProxy);
     for (const protocol of PROTOCOL_PROXY_RULE_KEYS) {
-      const proxy = profile[protocol] as ProxyServer | undefined;
+      const proxy = profile[protocol];
       if (proxy?.scheme === 'direct' && !fallbackIsDirect) {
         return true;
       }
     }
     for (const protocol of WEBSOCKET_PROXY_RULE_KEYS) {
-      const proxy = profile[protocol] as ProxyServer | undefined;
+      const proxy = profile[protocol];
       if (proxy != null && !(proxy.scheme === 'direct' && fallbackIsDirect)) {
         return true;
       }
@@ -305,11 +313,11 @@ class SettingsProxyImpl extends ProxyImpl {
     }
     switch (details.value.mode) {
       case 'system':
-        return ProxyEngine.Profiles.byName('system');
+        return Profiles.byName('system');
       case 'direct':
-        return ProxyEngine.Profiles.byName('direct');
+        return Profiles.byName('direct');
       case 'auto_detect':
-        return ProxyEngine.Profiles.create({
+        return Profiles.create({
           profileType: 'PacProfile',
           name: '',
           pacUrl: 'http://wpad/wpad.dat'
@@ -329,14 +337,14 @@ class SettingsProxyImpl extends ProxyImpl {
     const url = details.value.pacScript?.url;
     if (url) {
       let profile: ProxyProfile | null = null;
-      ProxyEngine.Profiles.each(options, (_key: string, candidate: ProxyProfile) => {
+      Profiles.each(options, (_key, candidate) => {
         if (candidate.profileType === 'PacProfile' && candidate.pacUrl === url) {
           profile = candidate;
         }
       });
       return profile != null
         ? profile
-        : ProxyEngine.Profiles.create({
+        : Profiles.create({
             profileType: 'PacProfile',
             name: '',
             pacUrl: url
@@ -345,7 +353,7 @@ class SettingsProxyImpl extends ProxyImpl {
 
     let profile: ProxyProfile | null = null;
     let script = details.value.pacScript?.data || '';
-    ProxyEngine.Profiles.each(options, (_key: string, candidate: ProxyProfile) => {
+    Profiles.each(options, (_key, candidate) => {
       if (candidate.profileType === 'PacProfile' && candidate.pacScript === script) {
         profile = candidate;
       }
@@ -368,7 +376,7 @@ class SettingsProxyImpl extends ProxyImpl {
           profileName = null;
         }
         if (typeof profileName === 'string' && profileName && revision) {
-          profile = ProxyEngine.Profiles.byName(profileName, options);
+          profile = Profiles.byName(profileName, options) ?? null;
           if (profile && ProxyEngine.Revision.compare(profile.revision, revision) === 0) {
             return profile;
           }
@@ -376,7 +384,7 @@ class SettingsProxyImpl extends ProxyImpl {
       }
     }
 
-    return ProxyEngine.Profiles.create({
+    return Profiles.create({
       profileType: 'PacProfile',
       name: '',
       pacScript: script
@@ -387,7 +395,7 @@ class SettingsProxyImpl extends ProxyImpl {
     const rules = details.value.rules || {};
     const proxies: Partial<Record<FixedProxyRuleKey, string>> = {};
     for (const prop of FIXED_PROXY_RULE_KEYS) {
-      const result = ProxyEngine.Profiles.pacResult(rules[prop]);
+      const result = Profiles.pacResult(rules[prop]);
       if (prop === 'singleProxy' && rules[prop] != null) {
         proxies.fallbackProxy = result;
       } else {
@@ -414,7 +422,7 @@ class SettingsProxyImpl extends ProxyImpl {
     }
 
     let profile: ProxyProfile | null = null;
-    ProxyEngine.Profiles.each(options, (_key: string, candidate: ProxyProfile) => {
+    Profiles.each(options, (_key, candidate) => {
       if (candidate.profileType !== 'FixedProfile') {
         return;
       }
@@ -440,7 +448,7 @@ class SettingsProxyImpl extends ProxyImpl {
       }
       for (const prop of FIXED_PROXY_RULE_KEYS) {
         if (candidateRules[prop] || proxies[prop]) {
-          if (ProxyEngine.Profiles.pacResult(candidateRules[prop]) !== proxies[prop]) {
+          if (Profiles.pacResult(candidateRules[prop]) !== proxies[prop]) {
             return;
           }
         }
@@ -451,12 +459,12 @@ class SettingsProxyImpl extends ProxyImpl {
       return profile;
     }
 
-    const fixedProfile = ProxyEngine.Profiles.create({
+    const fixedProfile = Profiles.create({
       profileType: 'FixedProfile',
       name: ''
-    }) as ProxyProfile;
+    });
     for (const prop of FIXED_PROXY_RULE_KEYS) {
-      const proxy = rules[prop] as ProxyServer | undefined;
+      const proxy = rules[prop];
       if (proxy) {
         if (prop === 'singleProxy') {
           fixedProfile.fallbackProxy = proxy;

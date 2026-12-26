@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.react.json",
+  "include": [
+    "src/react/**/*.ts",
+    "src/react/**/*.tsx",
+    "src/js/log_error.ts",
+    "types/**/*.d.ts"
+  ]
+}

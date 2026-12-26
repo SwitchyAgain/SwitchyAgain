@@ -11,7 +11,7 @@ export type ConditionType =
   | 'HostLevelsCondition'
   | 'WeekdayCondition'
   | 'TimeCondition'
-  | string;
+  | (string & {});
 
 export type Condition = {
   conditionType: ConditionType;
@@ -64,7 +64,7 @@ export type ProfileType =
   | 'RuleListProfile'
   | 'SwitchyRuleListProfile'
   | 'AutoProxyRuleListProfile'
-  | string;
+  | (string & {});
 
 export type Profile = {
   auth?: ProfileAuthMap;

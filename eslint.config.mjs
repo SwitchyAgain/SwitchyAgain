@@ -23,9 +23,26 @@ const extensionGlobals = {
   ExtensionRuntime: 'readonly'
 };
 
+const typedSourceFiles = [
+  'apps/browser-extension/src/module/**/*.ts',
+  'apps/browser-extension/types/globals.d.ts',
+  'packages/extension-runtime/src/**/*.ts',
+  'packages/extension-runtime/types/**/*.d.ts',
+  'packages/proxy-engine/src/**/*.ts',
+  'packages/proxy-engine/types/**/*.d.ts',
+  'packages/web-ui/src/react/**/*.{ts,tsx}',
+  'packages/web-ui/src/js/log_error.ts',
+  'packages/web-ui/types/globals.d.ts'
+];
+
 const tsRecommended = tseslint.configs.recommended.map((config) => ({
   ...config,
   files: config.files ?? ['**/*.{ts,tsx,mts,cts}']
+}));
+
+const tsRecommendedTypeChecked = tseslint.configs.recommendedTypeChecked.map((config) => ({
+  ...config,
+  files: typedSourceFiles
 }));
 
 export default tseslint.config(
@@ -62,6 +79,7 @@ export default tseslint.config(
     }
   },
   ...tsRecommended,
+  ...tsRecommendedTypeChecked,
   {
     files: ['**/*.{ts,tsx,mts,cts}'],
     languageOptions: {
@@ -93,6 +111,16 @@ export default tseslint.config(
         }
       ],
       '@typescript-eslint/no-unsafe-declaration-merging': 'warn'
+    }
+  },
+  {
+    files: typedSourceFiles,
+    languageOptions: {
+      parserOptions: {
+        projectService: {
+          EXPERIMENTAL_backend: 'tsrs'
+        }
+      }
     }
   },
   {

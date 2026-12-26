@@ -6,7 +6,7 @@ const LIST_ID_PREFIX = 'supplemental-list-';
 export const DEFAULT_SUPPLEMENTAL_LIST_ID = `${LIST_ID_PREFIX}default`;
 
 function cleanName(value: unknown) {
-  return String(value || '').trim();
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 function normalizedName(value: string) {

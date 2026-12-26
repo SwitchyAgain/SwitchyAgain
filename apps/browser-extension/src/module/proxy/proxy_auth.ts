@@ -80,7 +80,7 @@ class ProxyAuth {
         continue;
       }
       for (const scheme of ProxyEngine.Profiles.schemes) {
-        const prop = scheme.prop as string;
+        const prop = scheme.prop;
         if (!profile[prop]) {
           continue;
         }

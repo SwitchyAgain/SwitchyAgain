@@ -33,14 +33,14 @@ function create(kind: string, props: Record<string, unknown> = {}): Node {
     kind,
     ...props,
     print_to_string(options?: PrintOptions) {
-      return print(result as Node, {
+      return print(result, {
         beautify: !!options?.beautify,
         comments: !!options?.comments,
         level: 0
       });
     }
   };
-  return result as Node;
+  return result;
 }
 
 function child(ctx: PrintContext): PrintContext {
@@ -184,7 +184,7 @@ function printExpression(node: Node, ctx: PrintContext, parentPrecedence: number
       const expression = node.expression as Node;
       const base =
         expression.kind === 'Function' ? '(' + printExpression(expression, ctx, 0) + ')' : printExpression(expression, ctx, PREC_MEMBER);
-      text = base + '.' + node.property;
+      text = base + '.' + String(node.property);
       break;
     }
     case 'Sub':
@@ -292,7 +292,7 @@ function printStatement(node: Node, ctx: PrintContext): string {
 
 function printVarDef(node: Node, ctx: PrintContext): string {
   const value = node.value as Node | null;
-  return node.name + (value ? '=' + printExpression(value, ctx, 0) : '');
+  return String(node.name) + (value ? '=' + printExpression(value, ctx, 0) : '');
 }
 
 function printSwitch(node: Node, ctx: PrintContext): string {

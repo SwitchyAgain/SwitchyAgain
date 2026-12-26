@@ -101,10 +101,10 @@ export function initializeBackgroundContextMenu() {
       (info: ChromeContextMenuClickInfo) => quickSwitchHandler({checked: info.checked === true})
     );
   };
-  backgroundContextMenuInitialization = new Promise<void>((resolve) => {
+  backgroundContextMenuInitialization = new Promise<void>((resolve, reject) => {
     const createAfterRemoval = () => {
       chrome.runtime.lastError;
-      createContextMenus().then(resolve);
+      createContextMenus().then(resolve, reject);
     };
     if (chrome.contextMenus?.removeAll != null) {
       try {

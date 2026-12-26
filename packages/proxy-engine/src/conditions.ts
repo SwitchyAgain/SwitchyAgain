@@ -6,13 +6,7 @@ import {escapeSlash, shExp2RegExp} from './shexp_utils';
 import {parseUrlCompat} from './url_utils';
 import {AttachedCache} from './utils';
 
-const hasProp = Object.prototype.hasOwnProperty;
-
-type ConditionCache = {
-  analyzed?: any;
-  compiled?: any;
-  [key: string]: any;
-};
+const hasProp = (obj: object, prop: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(obj, prop);
 
 type ParsedUrl = {
   hostname: string;
@@ -43,6 +37,51 @@ type ParsedBypassPattern = {
   valid: boolean;
 };
 
+type BypassAnalysis = {
+  hostRegex: RegExp | null;
+  ip: Condition | null;
+  kind: 'local' | 'invalid' | 'ipv4Cidr' | 'ipv6Cidr' | 'ipv4Literal' | 'ipv6Literal' | 'domainWildcard' | 'domainExact' | null;
+  pattern: ParsedBypassPattern | null;
+  normalizedPattern: string;
+};
+
+type IpAnalysis = {
+  addr: IpAddress | null;
+  invalid: boolean;
+  mask: string | null;
+  normalized: string | null;
+};
+
+type ConditionAnalysis = RegExp | number | null | BypassAnalysis | IpAnalysis;
+
+type ConditionCache = {
+  analyzed?: ConditionAnalysis;
+  compiled?: PacAstNode;
+};
+
+function analyzedRegExp(cache: ConditionCache): RegExp {
+  if (cache.analyzed instanceof RegExp) {
+    return cache.analyzed;
+  }
+  throw new Error('Expected regular expression condition analysis');
+}
+
+function analyzedBypass(cache: ConditionCache): BypassAnalysis {
+  const analyzed = cache.analyzed;
+  if (analyzed != null && typeof analyzed === 'object' && 'normalizedPattern' in analyzed) {
+    return analyzed;
+  }
+  throw new Error('Expected bypass condition analysis');
+}
+
+function analyzedIp(cache: ConditionCache): IpAnalysis {
+  const analyzed = cache.analyzed;
+  if (analyzed != null && typeof analyzed === 'object' && 'invalid' in analyzed && 'addr' in analyzed) {
+    return analyzed;
+  }
+  throw new Error('Expected IP condition analysis');
+}
+
 type NormalizedDomainPattern = {
   pattern: string;
   valid: boolean;
@@ -50,7 +89,7 @@ type NormalizedDomainPattern = {
 
 type ConditionHandler = {
   abbrs: string[];
-  analyze(this: ConditionsApiType, condition: Condition): any;
+  analyze(this: ConditionsApiType, condition: Condition): ConditionAnalysis;
   compile?(this: ConditionsApiType, condition: Condition, cache: ConditionCache): PacAstNode | undefined;
   fromStr?(this: ConditionsApiType, str: string, condition: Condition): Condition;
   match?(this: ConditionsApiType, condition: Condition, request: PacRequest, cache: ConditionCache): boolean;
@@ -75,7 +114,7 @@ type ConditionsApiType = {
   _portEqualsAst(port: string): PacAstNode;
   _setProp(obj: Record<string, any>, prop: string, value: unknown): unknown;
   analyze(condition: Condition): ConditionCache;
-  between(val: PacAstNode, min: any, max: any, comment?: string): PacAstNode;
+  between(val: PacAstNode, min: PacAstNode | number, max: PacAstNode | number, comment?: string): PacAstNode;
   colonCharCode: number;
   comment(comment: string | null | undefined, node: PacAstNode): PacAstNode;
   compile(condition: Condition): PacAstNode | undefined;
@@ -106,7 +145,7 @@ const ConditionsApi: ConditionsApiType = {
         ? ConditionsApi.normalizeIp(addr)
         : ConditionsApi._normalizeDomainHost(parsedUrl.hostname) || parsedUrl.hostname.toLowerCase();
     return {
-      url: parsedUrl.href || String(url),
+      url: parsedUrl.href || (typeof url === 'string' ? url : ''),
       host,
       port: parsedUrl.port || '',
       scheme: parsedUrl.protocol.replace(':', '')
@@ -128,11 +167,11 @@ const ConditionsApi: ConditionsApiType = {
   },
   match(condition: Condition, request: PacRequest): boolean {
     const cache = ConditionsApi.analyze(condition);
-    const match = ConditionsApi._handler(condition.conditionType).match;
-    return match != null ? match.call(ConditionsApi, condition, request, cache) : false;
+    const handler = ConditionsApi._handler(condition.conditionType);
+    return handler.match != null ? handler.match.call(ConditionsApi, condition, request, cache) : false;
   },
   compile(condition: Condition): PacAstNode | undefined {
-    const cache = ConditionsApi.analyze(condition) as ConditionCache;
+    const cache = ConditionsApi.analyze(condition);
     if (cache.compiled) {
       return cache.compiled;
     }
@@ -151,8 +190,7 @@ const ConditionsApi: ConditionsApiType = {
           }
     ).abbr;
     const handler = ConditionsApi._handler(condition.conditionType);
-    const str = handler.str;
-    const part = (str ? str.call(ConditionsApi, condition) : condition.pattern) || '';
+    const part = (handler.str ? handler.str.call(ConditionsApi, condition) : condition.pattern) || '';
     if (handler.abbrs[0].length === 0) {
       const endCode = part.charCodeAt(part.length - 1);
       if (endCode !== ConditionsApi.colonCharCode && part.indexOf(' ') < 0) {
@@ -188,9 +226,9 @@ const ConditionsApi: ConditionsApiType = {
     const condition: Condition = {
       conditionType: conditionType
     };
-    const fromStr = ConditionsApi._handler(condition.conditionType).fromStr;
-    if (fromStr) {
-      return fromStr.call(ConditionsApi, str, condition);
+    const handler = ConditionsApi._handler(condition.conditionType);
+    if (handler.fromStr) {
+      return handler.fromStr.call(ConditionsApi, str, condition);
     } else {
       condition.pattern = str;
       return condition;
@@ -202,7 +240,7 @@ const ConditionsApi: ConditionsApiType = {
       ConditionsApi._abbrs = {};
       const ref1 = ConditionsApi._conditionTypes;
       for (const type in ref1) {
-        if (!hasProp.call(ref1, type)) continue;
+        if (!hasProp(ref1, type)) continue;
         const abbrs = ref1[type].abbrs;
         ConditionsApi._abbrs[type.toUpperCase()] = type;
         for (const ab of abbrs) {
@@ -237,17 +275,17 @@ const ConditionsApi: ConditionsApiType = {
   isInt(num: unknown): num is number {
     return typeof num === 'number' && !isNaN(num) && parseFloat(String(num)) === parseInt(String(num), 10);
   },
-  between(val: PacAstNode, min: any, max: any, comment?: string): PacAstNode {
+  between(val: PacAstNode, min: PacAstNode | number, max: PacAstNode | number, comment?: string): PacAstNode {
     if (min === max) {
       if (typeof min === 'number') {
         min = Ast.num(min);
       }
       return ConditionsApi.comment(comment, Ast.binary(val, '===', min));
     }
-    if (min > max) {
+    if (typeof min === 'number' && typeof max === 'number' && min > max) {
       return ConditionsApi.comment(comment, Ast.falseNode());
     }
-    if (ConditionsApi.isInt(min) && ConditionsApi.isInt(max) && max - min < 32) {
+    if (typeof min === 'number' && typeof max === 'number' && ConditionsApi.isInt(min) && ConditionsApi.isInt(max) && max - min < 32) {
       comment || (comment = min + ' <= value && value <= ' + max);
       const tmpl = '0123456789abcdefghijklmnopqrstuvwxyz';
       const str = max < tmpl.length ? tmpl.slice(min, max + 1) : tmpl.slice(0, max - min + 1);
@@ -558,8 +596,8 @@ const ConditionsApi: ConditionsApiType = {
   },
   _condCache: new AttachedCache((condition) => {
     const typedCondition = condition as Condition;
-    const tag = ConditionsApi._handler(typedCondition.conditionType).tag;
-    const result = tag ? tag.call(ConditionsApi, typedCondition) : ConditionsApi.str(typedCondition);
+    const handler = ConditionsApi._handler(typedCondition.conditionType);
+    const result = handler.tag ? handler.tag.call(ConditionsApi, typedCondition) : ConditionsApi.str(typedCondition);
     return typedCondition.conditionType + '$' + result;
   }),
   _setProp(obj: Record<string, any>, prop: string, value: unknown): unknown {
@@ -623,10 +661,10 @@ const ConditionsApi: ConditionsApiType = {
         return this.safeRegex(escapeSlash(condition.pattern || ''));
       },
       match(condition, request, cache) {
-        return cache.analyzed.test(request.url);
+        return analyzedRegExp(cache).test(request.url);
       },
       compile(condition, cache) {
-        return this.regTest('url', cache.analyzed);
+        return this.regTest('url', analyzedRegExp(cache));
       }
     },
     UrlWildcardCondition: {
@@ -645,10 +683,10 @@ const ConditionsApi: ConditionsApiType = {
         return this.safeRegex(parts.join('|'));
       },
       match(condition, request, cache) {
-        return cache.analyzed.test(request.url);
+        return analyzedRegExp(cache).test(request.url);
       },
       compile(condition, cache) {
-        return this.regTest('url', cache.analyzed);
+        return this.regTest('url', analyzedRegExp(cache));
       }
     },
     HostRegexCondition: {
@@ -657,10 +695,10 @@ const ConditionsApi: ConditionsApiType = {
         return this.safeRegex(escapeSlash(condition.pattern || ''));
       },
       match(condition, request, cache) {
-        return cache.analyzed.test(request.host);
+        return analyzedRegExp(cache).test(request.host);
       },
       compile(condition, cache) {
-        return this.regTest('host', cache.analyzed);
+        return this.regTest('host', analyzedRegExp(cache));
       }
     },
     HostWildcardCondition: {
@@ -711,10 +749,10 @@ const ConditionsApi: ConditionsApiType = {
         return this.safeRegex(parts.length > 0 ? parts.join('|') : '(?!)');
       },
       match(condition, request, cache) {
-        return cache.analyzed.test(request.host);
+        return analyzedRegExp(cache).test(request.host);
       },
       compile(condition, cache) {
-        return this.regTest('host', cache.analyzed);
+        return this.regTest('host', analyzedRegExp(cache));
       },
       str(condition) {
         const patterns = [];
@@ -741,7 +779,7 @@ const ConditionsApi: ConditionsApiType = {
     BypassCondition: {
       abbrs: ['B', 'Bypass'],
       analyze(condition) {
-        const cache: ConditionCache = {
+        const cache: BypassAnalysis = {
           hostRegex: null,
           ip: null,
           kind: null,
@@ -779,8 +817,12 @@ const ConditionsApi: ConditionsApiType = {
               ip: this.normalizeIp(addr),
               prefixLength: prefixLen
             };
-            const normalizedHost = isIpv4Address(addr) ? cache.ip.ip : '[' + cache.ip.ip + ']';
-            cache.normalizedPattern += normalizedHost + '/' + cache.ip.prefixLength;
+            const ipCondition = cache.ip;
+            if (ipCondition == null) {
+              throw new Error('Expected parsed IP condition');
+            }
+            const normalizedHost = isIpv4Address(addr) ? ipCondition.ip : '[' + ipCondition.ip + ']';
+            cache.normalizedPattern += normalizedHost + '/' + ipCondition.prefixLength;
             cache.kind = isIpv4Address(addr) ? 'ipv4Cidr' : 'ipv6Cidr';
             return cache;
           }
@@ -827,42 +869,42 @@ const ConditionsApi: ConditionsApiType = {
         return cache;
       },
       match(condition, request, cache) {
-        cache = cache.analyzed;
-        const pattern = cache.pattern;
-        if (cache.kind === 'invalid' || pattern == null || !pattern.valid) {
+        const analysis = analyzedBypass(cache);
+        const pattern = analysis.pattern;
+        if (analysis.kind === 'invalid' || pattern == null || !pattern.valid) {
           return false;
         }
         if (!this._hostPortMatches(pattern, request)) {
           return false;
         }
-        switch (cache.kind) {
+        switch (analysis.kind) {
           case 'local':
             return request.host.indexOf('.') < 0 && request.host.indexOf(':') < 0;
           case 'ipv4Literal':
           case 'ipv6Literal':
           case 'ipv4Cidr':
           case 'ipv6Cidr':
-            return this.match(cache.ip, request);
+            if (analysis.ip == null) return false;
+            return this.match(analysis.ip, request);
           case 'domainExact':
           case 'domainWildcard':
-            return cache.hostRegex.test(request.host);
+            return analysis.hostRegex?.test(request.host) ?? false;
           default:
             return false;
         }
       },
       str(condition) {
-        const analyze = this._handler(condition).analyze;
-        const cache = analyze.call(ConditionsApi, condition);
-        if (cache.normalizedPattern) {
-          return cache.normalizedPattern;
+        const analyzed = this._handler(condition).analyze.call(ConditionsApi, condition);
+        if (analyzed != null && typeof analyzed === 'object' && 'normalizedPattern' in analyzed && analyzed.normalizedPattern) {
+          return analyzed.normalizedPattern;
         } else {
           return condition.pattern || '';
         }
       },
       compile(condition, cache) {
-        cache = cache.analyzed;
-        const pattern = cache.pattern;
-        if (cache.kind === 'invalid' || pattern == null || !pattern.valid) {
+        const analysis = analyzedBypass(cache);
+        const pattern = analysis.pattern;
+        if (analysis.kind === 'invalid' || pattern == null || !pattern.valid) {
           return Ast.falseNode();
         }
         const conditions = [];
@@ -872,18 +914,20 @@ const ConditionsApi: ConditionsApiType = {
         if (pattern.port != null) {
           conditions.push(this._portEqualsAst(pattern.port));
         }
-        switch (cache.kind) {
+        switch (analysis.kind) {
           case 'local':
             conditions.push(this._hostIsLocalAst());
             break;
           case 'ipv4Literal':
           case 'ipv6Literal':
-            conditions.push(Ast.binary(Ast.symbol('host'), '===', Ast.str(cache.ip.ip)));
+            if (analysis.ip?.ip) {
+              conditions.push(Ast.binary(Ast.symbol('host'), '===', Ast.str(analysis.ip.ip)));
+            }
             break;
           case 'ipv4Cidr':
           case 'ipv6Cidr':
             {
-              const ipCondition = this.compile(cache.ip);
+              const ipCondition = analysis.ip == null ? undefined : this.compile(analysis.ip);
               if (ipCondition) {
                 conditions.push(ipCondition);
               }
@@ -891,7 +935,9 @@ const ConditionsApi: ConditionsApiType = {
             break;
           case 'domainExact':
           case 'domainWildcard':
-            conditions.push(this.regTest('host', cache.hostRegex));
+            if (analysis.hostRegex != null) {
+              conditions.push(this.regTest('host', analysis.hostRegex));
+            }
             break;
         }
         if (conditions.length === 0) {
@@ -923,7 +969,7 @@ const ConditionsApi: ConditionsApiType = {
     IpCondition: {
       abbrs: ['Ip'],
       analyze(condition) {
-        const cache: ConditionCache = {
+        const cache: IpAnalysis = {
           addr: null,
           invalid: false,
           mask: null,
@@ -952,29 +998,38 @@ const ConditionsApi: ConditionsApiType = {
         if (addr == null) {
           return false;
         }
-        cache = cache.analyzed;
-        if (cache.invalid) {
+        const analysis = analyzedIp(cache);
+        if (analysis.invalid) {
           return false;
         }
-        if (isIpv4Address(addr) !== isIpv4Address(cache.addr)) {
+        if (analysis.addr == null) {
           return false;
         }
-        return addr.isInSubnet(cache.addr);
+        if (isIpv4Address(addr) !== isIpv4Address(analysis.addr)) {
+          return false;
+        }
+        return addr.isInSubnet(analysis.addr);
       },
       compile(condition, cache) {
-        cache = cache.analyzed;
-        if (cache.invalid) {
+        const analysis = analyzedIp(cache);
+        if (analysis.invalid) {
           return Ast.falseNode();
         }
-        const hostLooksLikeIp = isIpv4Address(cache.addr)
+        if (analysis.addr == null || analysis.normalized == null || analysis.mask == null) {
+          return Ast.falseNode();
+        }
+        const hostLooksLikeIp = isIpv4Address(analysis.addr)
           ? Ast.binary(Ast.sub(Ast.symbol('host'), Ast.binary(Ast.dot(Ast.symbol('host'), 'length'), '-', Ast.num(1))), '>=', Ast.num(0))
           : Ast.binary(Ast.call(Ast.dot(Ast.symbol('host'), 'indexOf'), [Ast.str(':')]), '>=', Ast.num(0));
-        if (cache.addr.subnetMask === 0) {
+        if (analysis.addr.subnetMask === 0) {
           return hostLooksLikeIp;
         }
-        let hostIsInNet = Ast.call(Ast.symbol('isInNet'), [Ast.symbol('host'), Ast.str(cache.normalized), Ast.str(cache.mask)]);
-        if (!isIpv4Address(cache.addr)) {
-          const hostIsInNetEx = Ast.call(Ast.symbol('isInNetEx'), [Ast.symbol('host'), Ast.str(cache.normalized + cache.addr.subnet)]);
+        let hostIsInNet = Ast.call(Ast.symbol('isInNet'), [Ast.symbol('host'), Ast.str(analysis.normalized), Ast.str(analysis.mask)]);
+        if (!isIpv4Address(analysis.addr)) {
+          const hostIsInNetEx = Ast.call(Ast.symbol('isInNetEx'), [
+            Ast.symbol('host'),
+            Ast.str(analysis.normalized + analysis.addr.subnet)
+          ]);
           hostIsInNet = Ast.conditional(
             Ast.binary(Ast.unaryPrefix('typeof', Ast.symbol('isInNetEx')), '===', Ast.str('function')),
             hostIsInNetEx,

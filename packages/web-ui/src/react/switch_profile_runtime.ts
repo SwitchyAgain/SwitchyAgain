@@ -141,7 +141,7 @@ const NUMERIC_CONDITION_FIELDS: Record<SwitchRuleNumericConditionField, true> = 
 };
 
 export function cloneValue<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value));
+  return JSON.parse(JSON.stringify(value)) as T;
 }
 
 export function getBasicConditionGroups() {

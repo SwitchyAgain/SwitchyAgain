@@ -130,6 +130,19 @@ describe('background client', () => {
     });
   });
 
+  it('normalizes untagged response errors before rejecting', async () => {
+    const sendMessage: RuntimeSendMessage = vi.fn((_message, callback) => {
+      callback({
+        error: {
+          message: 'Background request failed.'
+        }
+      });
+    });
+    installRuntime(sendMessage);
+
+    await expect(callBackground('getAll')).rejects.toThrow('Background request failed.');
+  });
+
   it('sends no-reply messages and drains runtime lastError', () => {
     let runtime: ExtensionRuntimeApi;
     const sendMessage: RuntimeSendMessage = vi.fn((_message, callback) => {

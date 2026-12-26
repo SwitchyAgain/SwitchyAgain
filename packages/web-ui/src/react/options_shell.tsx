@@ -82,10 +82,12 @@ function alertClassForType(type?: string) {
 
 function navClick(event: React.MouseEvent, action?: () => void | Promise<unknown>) {
   event.preventDefault();
-  Promise.resolve(action?.()).catch(() => undefined);
+  void Promise.resolve(action?.()).catch((error: unknown) => {
+    console.error('Options navigation action failed.', error);
+  });
 }
 
-function actionClick(event: React.MouseEvent<HTMLElement>, action?: () => void) {
+function actionClick(event: React.MouseEvent<HTMLElement>, action?: () => void | Promise<unknown>) {
   event.currentTarget.blur();
   navClick(event, action);
 }

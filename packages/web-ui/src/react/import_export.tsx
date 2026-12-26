@@ -47,8 +47,8 @@ import {richMessage} from './rich_message';
 
 export type ImportExportProps = {
   embedded?: boolean;
-  onApplyOptions?: () => Promise<unknown> | unknown;
-  onImportSuccess?: () => Promise<unknown> | unknown;
+  onApplyOptions?: () => unknown;
+  onImportSuccess?: () => unknown;
   onOptionsChange?: (nextOptions: Options) => void;
   onOptionsReplace?: (nextOptions: Options, options?: {dirty?: boolean}) => void;
   options?: Options | null;
@@ -77,7 +77,13 @@ function readTextFile(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error || new Error('Unable to read file.'));
-    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Unable to read file as text.'));
+      }
+    };
     reader.readAsText(file);
   });
 }
@@ -223,8 +229,8 @@ export function ImportExport({
   const [status, setStatus] = useState<ImportExportStatus>(() => (embedded && initialOptions ? 'ready' : 'loading'));
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('ready');
   const [syncProvider, setSyncProvider] = useState<string>(() => getLocalState('syncProvider') || '');
-  const [syncOptions, setSyncOptions] = useState<'pristine' | 'disabled' | 'sync' | 'conflict' | 'unsupported' | string | undefined>(() =>
-    getLocalState('syncOptions')
+  const [syncOptions, setSyncOptions] = useState<'pristine' | 'disabled' | 'sync' | 'conflict' | 'unsupported' | (string & {}) | undefined>(
+    () => getLocalState('syncOptions')
   );
   const [webDavConfig, setWebDavConfig] = useState<WebDavSyncConfig>({
     intervalMinutes: 5,
@@ -456,7 +462,7 @@ export function ImportExport({
   const busy = importExportBusy(status);
   const syncActionBusy = syncBusy(syncStatus);
 
-  function runSyncAction(nextStatus: typeof syncStatus, action?: () => Promise<unknown> | unknown) {
+  function runSyncAction(nextStatus: typeof syncStatus, action?: () => unknown) {
     if (!action) {
       return;
     }

@@ -9,7 +9,7 @@ export type LogLike = {
 
 export type StorageItems = Record<string, StorageValue>;
 
-export type StorageChanges = Record<string, StorageValue | undefined>;
+export type StorageChanges = Record<string, StorageValue>;
 
 export type StorageGetKeys = string | string[] | StorageItems | null | undefined;
 

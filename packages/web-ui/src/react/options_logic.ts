@@ -31,7 +31,7 @@ function isDuplicatableProfile(value: unknown): value is NamedProfile {
 }
 
 export function cloneOptions<T>(options: T): T {
-  return JSON.parse(JSON.stringify(options));
+  return JSON.parse(JSON.stringify(options)) as T;
 }
 
 export function sameValue(a: unknown, b: unknown) {
@@ -265,7 +265,7 @@ export function numberOption(value: unknown, fallback = 0) {
 }
 
 export function objectOption<T extends object>(value: unknown): Partial<T> {
-  return value && typeof value === 'object' ? (value as Partial<T>) : {};
+  return value && typeof value === 'object' ? value : {};
 }
 
 export function profileOption<TProfile extends ProfileModel>(

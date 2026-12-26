@@ -1,7 +1,7 @@
 import type {Profile, ReferenceSet, RuleListComposeOptions, RuleListParseOptions, SwitchRule} from './types';
 import Conditions from './conditions';
 
-const hasProp = Object.prototype.hasOwnProperty;
+const hasProp = (obj: object, prop: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(obj, prop);
 
 type StrictRuleErrorFields = {
   message: string;
@@ -191,7 +191,7 @@ export const Switchy = {
       error = (fields: StrictRuleErrorFields): never => {
         const err = new Error(fields.message) as RuleListError;
         for (const key in fields) {
-          if (!hasProp.call(fields, key)) continue;
+          if (!hasProp(fields, key)) continue;
           const value = fields[key];
           err[key] = value;
         }

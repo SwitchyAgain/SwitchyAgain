@@ -3,7 +3,7 @@ import ExtensionRuntime from '@switchyagain/extension-runtime';
 type StorageItems = Record<string, unknown>;
 type StorageKeys = string | string[] | StorageItems | null | undefined;
 type StorageRemoveKeys = string | string[] | null | undefined;
-type StorageChanges = Record<string, unknown | undefined>;
+type StorageChanges = Record<string, unknown>;
 type WatchCallback = (changes: StorageChanges) => unknown;
 type StopWatching = () => unknown;
 

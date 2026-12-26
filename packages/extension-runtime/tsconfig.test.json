@@ -2,7 +2,6 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "allowJs": false,
-    "baseUrl": ".",
     "ignoreDeprecations": "6.0",
     "module": "es2022",
     "moduleDetection": "force",

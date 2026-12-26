@@ -287,7 +287,7 @@ function conditionIpValue(condition: SwitchRuleCondition) {
     return '';
   }
   try {
-    return ProxyEngine.Conditions.str(condition as never).split(' ', 2)[1] || '';
+    return ProxyEngine.Conditions.str(condition).split(' ', 2)[1] || '';
   } catch (_error) {
     return String(condition.ip);
   }
@@ -295,7 +295,7 @@ function conditionIpValue(condition: SwitchRuleCondition) {
 
 function weekdayList(condition: SwitchRuleCondition) {
   try {
-    return ProxyEngine.Conditions.getWeekdayList(condition as never) || [];
+    return ProxyEngine.Conditions.getWeekdayList(condition) || [];
   } catch (_error) {
     return [];
   }
@@ -657,7 +657,7 @@ export function ProfileScopeSettingsPage({
   function updateRuleIp(index: number, value: string) {
     editRule(index, (rule) => {
       rule.condition = value
-        ? (ProxyEngine.Conditions.fromStr(`Ip: ${value}`) as unknown as SwitchRuleCondition)
+        ? ProxyEngine.Conditions.fromStr(`Ip: ${value}`)
         : {
             conditionType: 'IpCondition',
             ip: '0.0.0.0',
@@ -707,7 +707,7 @@ export function ProfileScopeSettingsPage({
             value={rule.condition.conditionType || ''}
             onChange={(event) =>
               editRule(index, (nextRule) => {
-                nextRule.condition.conditionType = event.currentTarget.value as SwitchRuleEditableConditionType;
+                nextRule.condition.conditionType = event.currentTarget.value;
               })
             }
           >

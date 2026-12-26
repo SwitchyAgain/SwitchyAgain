@@ -1,3 +1,4 @@
+import {errorMessage} from './error_message';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {message} from './i18n_client';
 import {explainRequest} from './options_api_client';
@@ -215,8 +216,8 @@ export function RequestLens({currentProfileName: initialCurrentProfileName, embe
         setExplanation(result);
         setStatus('ready');
       })
-      .catch((err) => {
-        setError(err?.message || String(err));
+      .catch((err: unknown) => {
+        setError(errorMessage(err));
         setStatus('error');
       });
   }

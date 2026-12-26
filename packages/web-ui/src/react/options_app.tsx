@@ -1,3 +1,4 @@
+import {errorMessage} from './error_message';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {About} from './about';
@@ -208,7 +209,7 @@ type ModalState =
   | null;
 
 type AppliedOptionsAction = (appliedOptions: Options) => void | Promise<void>;
-type PendingDraftAction = (nextOptions?: Options) => unknown | Promise<unknown>;
+type PendingDraftAction = (nextOptions?: Options) => unknown;
 
 type PendingSourceEditorState = {
   editSource: boolean;
@@ -246,7 +247,7 @@ function applySourceToOptions(sourceOptions: Options, profileName: string, sourc
       source: {
         ...nextSource,
         error: {
-          message: nextSource.error?.message || String(nextSource.error)
+          message: nextSource.error?.message || 'Unable to parse profile source.'
         }
       }
     };
@@ -393,16 +394,25 @@ function useHashRoute() {
       syncRoute();
       return;
     }
-    lastUrlAsync().then((storedUrl) => {
-      if (cancelled) {
-        return;
-      }
-      const href = storedUrl ? `#${storedUrl.replace(/^#/, '')}` : routeHref('about');
-      setLocationHash(href);
-      updateRoute(parseRoute(href), {
-        remember: Boolean(storedUrl)
+    lastUrlAsync()
+      .then((storedUrl) => {
+        if (cancelled) {
+          return;
+        }
+        const href = storedUrl ? `#${storedUrl.replace(/^#/, '')}` : routeHref('about');
+        setLocationHash(href);
+        updateRoute(parseRoute(href), {
+          remember: Boolean(storedUrl)
+        });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.error('Failed to restore the last options page.', error);
+          const href = routeHref('about');
+          setLocationHash(href);
+          updateRoute(parseRoute(href), {remember: false});
+        }
       });
-    });
     return () => {
       cancelled = true;
     };
@@ -634,10 +644,10 @@ export function OptionsApp() {
         setStatus('ready');
         showFirstRun(cloned, initialState.firstRun);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         setAlert({
           type: 'error',
-          message: err?.message || String(err)
+          message: errorMessage(err)
         });
         setAlertShown(true);
         setStatus('error');
@@ -776,9 +786,9 @@ export function OptionsApp() {
             allowHandoffCloseRef.current = true;
             optionsHandoffConnectionRef.current?.resolved(handoffId, action, true);
           })
-          .catch((err) => {
+          .catch((err: unknown) => {
             allowHandoffCloseRef.current = false;
-            optionsHandoffConnectionRef.current?.resolved(handoffId, action, false, err?.message || String(err));
+            optionsHandoffConnectionRef.current?.resolved(handoffId, action, false, errorMessage(err));
           });
       }
     });
@@ -817,7 +827,9 @@ export function OptionsApp() {
     if (!firstRun) {
       return;
     }
-    setState('firstRun', '');
+    void setState('firstRun', '').catch((error: unknown) => {
+      console.error('Failed to clear the first-run marker.', error);
+    });
     const profileName = firstFixedProfileName(loadedOptions);
     if (!profileName) {
       return;
@@ -834,6 +846,22 @@ export function OptionsApp() {
     setAlertShown(Boolean(nextAlert));
     if (nextAlert) {
       setWindowTimeout(() => setAlertShown(false), 3000);
+    }
+  }
+
+  function runUiAction(action: () => unknown) {
+    try {
+      void Promise.resolve(action()).catch((error: unknown) => {
+        showAlert({
+          type: 'error',
+          message: error instanceof Error ? error.message : String(error)
+        });
+      });
+    } catch (error) {
+      showAlert({
+        type: 'error',
+        message: error instanceof Error ? error.message : String(error)
+      });
     }
   }
 
@@ -1037,13 +1065,13 @@ export function OptionsApp() {
         }
         return loadedOptions;
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         setStatus('ready');
         showAlert({
           type: 'error',
-          message: err?.message || String(err)
+          message: errorMessage(err)
         });
-        return Promise.reject(err);
+        throw err;
       });
   }
 
@@ -1085,10 +1113,10 @@ export function OptionsApp() {
         clearOptionsHandoffFromLocation();
         setOptionsHandoffModal(null);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         updateOptionsHandoffModal((current) => ({
           handoffId: current.handoffId,
-          error: err?.message || String(err)
+          error: errorMessage(err)
         }));
       });
   }
@@ -1230,7 +1258,7 @@ export function OptionsApp() {
         }
         showAlert({type: 'success', i18n: 'options_profileDownloadSuccess'});
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         showAlert({
           type: 'error',
           message: profileDownloadErrorMessage(err)
@@ -1354,10 +1382,10 @@ export function OptionsApp() {
           });
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         showAlert({
           type: 'error',
-          message: err?.message || String(err)
+          message: errorMessage(err)
         });
       });
   }
@@ -1529,10 +1557,10 @@ export function OptionsApp() {
           i18n: 'options_replaceProfileSuccess'
         });
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         showAlert({
           type: 'error',
-          message: err?.message || String(err)
+          message: errorMessage(err)
         });
       });
   }
@@ -1548,10 +1576,10 @@ export function OptionsApp() {
           i18n: 'options_resetSuccess'
         });
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         showAlert({
           type: 'error',
-          message: err?.message || String(err)
+          message: errorMessage(err)
         });
       });
   }
@@ -1617,13 +1645,13 @@ export function OptionsApp() {
               showAlert({type: 'success', i18n: 'options_saveSuccess'});
               return loadedOptions;
             })
-            .catch((err) => {
+            .catch((err: unknown) => {
               setStatus('ready');
               showAlert({
                 type: 'error',
-                message: err?.message || String(err)
+                message: errorMessage(err)
               });
-              return Promise.reject(err);
+              throw err;
             });
         }
       }
@@ -1780,7 +1808,7 @@ export function OptionsApp() {
             <PacProfile
               profile={profile}
               referenced={referenced()}
-              onDownload={downloadProfile}
+              onDownload={(profileName) => runUiAction(() => downloadProfile(profileName))}
               onEditProxyAuth={() => requestPacProxyAuth(profile)}
               onProfileChange={(field, value) => updatePacProfileField(profile.name, field, value)}
               updating={profileUpdating(updatingProfiles, profile.name)}
@@ -1792,7 +1820,7 @@ export function OptionsApp() {
             <RuleListProfile
               options={options}
               profile={profile}
-              onDownload={downloadProfile}
+              onDownload={(profileName) => runUiAction(() => downloadProfile(profileName))}
               onProfileChange={(field, value) => updateRuleListProfileField(profile.name, field, value)}
               updating={profileUpdating(updatingProfiles, profile.name)}
             />
@@ -1803,7 +1831,7 @@ export function OptionsApp() {
             <VirtualProfile
               options={options}
               profile={profile}
-              onReplaceProfile={requestReplaceProfile}
+              onReplaceProfile={(fromName, toName) => runUiAction(() => requestReplaceProfile(fromName, toName))}
               onTargetChange={(name) => updateVirtualProfileTarget(profile.name, name)}
             />
           );
@@ -1812,7 +1840,7 @@ export function OptionsApp() {
           const sourceEditor = pendingSourceEditor?.profileName === profile.name ? pendingSourceEditor : null;
           return (
             <SwitchProfilePreview
-              onDownload={downloadProfile}
+              onDownload={(profileName) => runUiAction(() => downloadProfile(profileName))}
               onOptionsReplaceDraft={(nextOptions) => setOptions(cloneOptions(nextOptions))}
               onSourceEditorStateChange={(state) =>
                 setPendingSourceEditor(
@@ -1855,9 +1883,9 @@ export function OptionsApp() {
                   nextProfile.color = color;
                 })
               }
-              onDelete={() => requestDeleteProfile(profile)}
-              onExportRuleList={() => switchProfile && exportRuleList(switchProfile.name)}
-              onExportScript={() => exportScript(profile.name)}
+              onDelete={() => runUiAction(() => requestDeleteProfile(profile))}
+              onExportRuleList={() => runUiAction(() => switchProfile && exportRuleList(switchProfile.name))}
+              onExportScript={() => runUiAction(() => exportScript(profile.name))}
               onContextMenuHiddenChange={(hidden) =>
                 updateProfile(profile.name, (nextProfile) => {
                   if (hidden) {
@@ -1901,14 +1929,14 @@ export function OptionsApp() {
                   nextProfile.profileGroupEnabled = enabled;
                 })
               }
-              onRename={() => requestRenameProfile(profile)}
+              onRename={() => runUiAction(() => requestRenameProfile(profile))}
             />
           </div>
           {content}
         </>
       );
     }
-    return <About embedded onDownloadLog={downloadLog} onResetOptions={() => setModal({kind: 'resetOptions'})} />;
+    return <About embedded onDownloadLog={() => runUiAction(downloadLog)} onResetOptions={() => setModal({kind: 'resetOptions'})} />;
   }
 
   return (
@@ -1924,18 +1952,18 @@ export function OptionsApp() {
             importExportHref={routeHref('io')}
             keepSettingsExpanded={options ? options['-keepSettingsExpanded'] !== false : undefined}
             onApply={requestApplyOptions}
-            onDeleteProfile={requestDeleteProfile}
+            onDeleteProfile={(profile) => runUiAction(() => requestDeleteProfile(profile))}
             onDiscard={discardOptions}
-            onExportPacProfile={(profile) => exportScript(profile.name)}
-            onExportRuleListProfile={(profile) => isSwitchProfile(profile) && exportRuleList(profile.name)}
-            onNavigate={requestNavigate}
-            onNewProfile={requestNewProfile}
+            onExportPacProfile={(profile) => runUiAction(() => exportScript(profile.name))}
+            onExportRuleListProfile={(profile) => runUiAction(() => isSwitchProfile(profile) && exportRuleList(profile.name))}
+            onNavigate={(name, params) => runUiAction(() => requestNavigate(name, params))}
+            onNewProfile={() => runUiAction(requestNewProfile)}
             onProfileColorChange={(profile, color) =>
               updateProfile(profile.name, (nextProfile) => {
                 nextProfile.color = color;
               })
             }
-            onRenameProfile={(profile) => requestRenameProfile(profile, {navigateAfterRename: false})}
+            onRenameProfile={(profile) => runUiAction(() => requestRenameProfile(profile, {navigateAfterRename: false}))}
             options={options}
             optionsDirty={dirty || pendingSourceDraftDirty || status === 'saving'}
             profileActionMenuOptions={options?.['-profileActionMenuOptions'] || null}
@@ -1963,7 +1991,7 @@ export function OptionsApp() {
         >
           <ConfirmModal
             kind="apply"
-            onClose={confirmApplyOptions}
+            onClose={() => runUiAction(confirmApplyOptions)}
             onDismiss={() => {
               setPendingApplyAction(null);
               setModal(null);
@@ -1983,10 +2011,10 @@ export function OptionsApp() {
             kind="sourceDraft"
             onClose={(value) => {
               if (value === 'discardSource') {
-                confirmSourceDraft('discardSource');
+                void confirmSourceDraft('discardSource');
                 return;
               }
-              confirmSourceDraft('applySource');
+              void confirmSourceDraft('applySource');
             }}
             onDismiss={() => {
               setPendingSourceDraftAction(null);
@@ -2014,7 +2042,7 @@ export function OptionsApp() {
             fromName={modal.fromName}
             isProfileNameHidden={isProfileNameHidden}
             isProfileNameReserved={isProfileNameReserved}
-            onClose={(toName) => renameProfile(modal.fromName, toName, modal.navigateAfterRename)}
+            onClose={(toName) => runUiAction(() => renameProfile(modal.fromName, toName, modal.navigateAfterRename))}
             onDismiss={() => setModal(null)}
             profileByName={(name) => profileByName(options, name)}
           />
@@ -2053,7 +2081,7 @@ export function OptionsApp() {
       )}
       {modal?.kind === 'resetOptions' && options && (
         <ModalFrame onDismiss={() => setModal(null)}>
-          <ConfirmModal kind="reset" onClose={resetAllOptions} onDismiss={() => setModal(null)} options={options} />
+          <ConfirmModal kind="reset" onClose={() => runUiAction(resetAllOptions)} onDismiss={() => setModal(null)} options={options} />
         </ModalFrame>
       )}
       {modal?.kind === 'proxyAuth' && (
@@ -2067,9 +2095,11 @@ export function OptionsApp() {
             fromName={modal.fromName}
             kind="replaceProfile"
             onClose={(value) =>
-              replaceProfileRefs(
-                typeof value === 'object' ? value.fromName : modal.fromName,
-                typeof value === 'object' ? value.toName : modal.toName
+              runUiAction(() =>
+                replaceProfileRefs(
+                  typeof value === 'object' ? value.fromName : modal.fromName,
+                  typeof value === 'object' ? value.toName : modal.toName
+                )
               )
             }
             onDismiss={() => setModal(null)}

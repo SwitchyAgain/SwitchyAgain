@@ -42,7 +42,7 @@ const Log = {
       }
       return obj.toString();
     }
-    return '' + obj;
+    return String(obj);
   },
 
   /**

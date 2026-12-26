@@ -6,6 +6,7 @@ import type {Options} from './options_client_types';
 import {getState} from './state_client';
 import {cloneOptions, sameValue} from './options_logic';
 import {ProfileSelect, allProfilesFromOptions} from './profile_widgets';
+import {errorMessage} from './error_message';
 
 const GENERAL_KEYS = ['-downloadInterval', '-showExternalProfile'];
 
@@ -89,8 +90,8 @@ export function GeneralSettings({
         setProfileOptions(cloneOptions(cloned));
         setStatus('ready');
       })
-      .catch((err) => {
-        setError(err?.message || String(err));
+      .catch((err: unknown) => {
+        setError(errorMessage(err));
         setStatus('error');
       });
   }, [embedded, options]);
@@ -178,8 +179,8 @@ export function GeneralSettings({
         setDraftOptions(draft);
         setStatus('saved');
       })
-      .catch((err) => {
-        setError(err?.message || String(err));
+      .catch((err: unknown) => {
+        setError(errorMessage(err));
         setStatus('error');
       });
   }
@@ -204,9 +205,9 @@ export function GeneralSettings({
       .then(() => {
         setProfileStatus('applied');
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         setActiveProfileName(previousProfileName);
-        setProfileError(err?.message || String(err));
+        setProfileError(errorMessage(err));
         setProfileStatus('error');
       });
   }

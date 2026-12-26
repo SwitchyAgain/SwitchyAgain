@@ -65,7 +65,7 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
 }
 
 function cleanGroupName(value: unknown) {
-  return String(value || '').trim();
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 function cleanProfileGroupIcon(value: unknown) {

@@ -13,6 +13,21 @@ import type {
 
 const ProxyEngine = ExtensionRuntime.ProxyEngine;
 
+type ProxyMatchRule = {
+  profileName?: string | null;
+};
+
+type ProxyMatchResult = ProxyMatchRule | [result: string, source?: unknown, proxy?: ProxyServer, auth?: ProxyCredentials] | undefined;
+
+const Profiles = ProxyEngine.Profiles as {
+  byKey(key: string | undefined, options?: unknown): ProxyProfile | undefined;
+  byName(name: string, options?: unknown): ProxyProfile | undefined;
+  match(profile: ProxyProfile, request: Record<string, unknown>): ProxyMatchResult;
+  nameAsKey(name: string): string;
+};
+
+const Conditions = ProxyEngine.Conditions;
+
 type MatchedProxyServer = ProxyServer & {
   host: string;
   port: number;
@@ -103,13 +118,12 @@ class ListenerProxyImpl extends ProxyImpl {
   onRequest(requestDetails: ProxyRequestDetails) {
     return Promise.resolve(
       this._optionsReady.then(() => {
-        const request = ProxyEngine.Conditions.requestFromUrl(requestDetails.url);
+        const request = Conditions.requestFromUrl(requestDetails.url);
         const resolvedProfile = this._profileResolver?.(requestDetails);
-        let profile =
-          (resolvedProfile?.name && ProxyEngine.Profiles.byName(resolvedProfile.name, this._options)) || resolvedProfile || this._profile;
-        let next;
+        let profile = (resolvedProfile?.name && Profiles.byName(resolvedProfile.name, this._options)) || resolvedProfile || this._profile;
+        let next: string | undefined;
         while (profile) {
-          const result = ProxyEngine.Profiles.match(profile, request);
+          const result = Profiles.match(profile, request);
           if (!result) {
             switch (profile.profileType) {
               case 'DirectProfile':
@@ -126,18 +140,18 @@ class ListenerProxyImpl extends ProxyImpl {
             const resultValue = result[0];
             if (typeof resultValue === 'string' && resultValue.charAt(0) === '+') {
               next = resultValue;
-              profile = ProxyEngine.Profiles.byKey(next, this._options);
+              profile = Profiles.byKey(next, this._options);
               continue;
             }
-            const proxy = result[2] as ProxyServer | undefined;
-            const auth = result[3] as ProxyCredentials | undefined;
+            const proxy = result[2];
+            const auth = result[3];
             return this.proxyInfoFromMatch(resultValue, proxy, auth);
           } else if (result.profileName) {
-            next = ProxyEngine.Profiles.nameAsKey(result.profileName);
+            next = Profiles.nameAsKey(result.profileName);
           } else {
             break;
           }
-          profile = ProxyEngine.Profiles.byKey(next, this._options);
+          profile = Profiles.byKey(next, this._options);
         }
         throw new Error(`Profile not found: ${next}`);
       })

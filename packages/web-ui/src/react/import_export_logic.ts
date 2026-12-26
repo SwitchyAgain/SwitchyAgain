@@ -65,7 +65,7 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
 }
 
 export function backupOptionsText(options: Options, metadata: BackupMetadata) {
-  const plainOptions = JSON.parse(JSON.stringify(options));
+  const plainOptions = JSON.parse(JSON.stringify(options)) as Record<string, unknown>;
   delete plainOptions.schemaVersion;
   for (const value of Object.values(plainOptions)) {
     if (isRecordValue(value) && value.profileType === 'RuleListProfile' && value.sourceUrl && value.omitRuleListFromExport === true) {

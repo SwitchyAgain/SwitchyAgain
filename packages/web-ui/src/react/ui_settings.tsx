@@ -1,3 +1,4 @@
+import {errorMessage} from './error_message';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {UI_LOCALES, message, uiLocaleForOptions} from './i18n_client';
 import {openShortcutConfig as openDefaultShortcutConfig} from './navigation_client';
@@ -89,7 +90,7 @@ function displayProfileName(profile: Profile) {
 
 function profileScopesForOptions(options?: Options | null): Required<ProfileScopeCapabilities> {
   const raw = options?.['-profileScopes'];
-  const scopes = raw && typeof raw === 'object' ? (raw as ProfileScopeCapabilities) : {};
+  const scopes = raw && typeof raw === 'object' ? raw : {};
   return {
     tab: scopes.tab === true,
     group: scopes.group === true,
@@ -118,7 +119,7 @@ function contextMenuOptionsForOptions(options?: Options | null): ContextMenuOpti
 
 function profileActionMenuOptionsForOptions(options?: Options | null): Required<ProfileActionMenuOptions> {
   const raw = options?.['-profileActionMenuOptions'];
-  const profileActionMenuOptions = raw && typeof raw === 'object' ? (raw as ProfileActionMenuOptions) : {};
+  const profileActionMenuOptions = raw && typeof raw === 'object' ? raw : {};
   return {
     browserColor: profileActionMenuOptions.browserColor === true,
     browserExport: profileActionMenuOptions.browserExport !== false,
@@ -300,12 +301,18 @@ export function UiSettings({
 
   useEffect(() => {
     let mounted = true;
-    loadCapabilityStateOnce().then((capabilities) => {
-      if (mounted) {
-        setProfileScopeCapabilities(capabilities.profileScopeCapabilities);
-        setProxyDnsCapabilities(capabilities.proxyDnsCapabilities);
-      }
-    });
+    loadCapabilityStateOnce()
+      .then((capabilities) => {
+        if (mounted) {
+          setProfileScopeCapabilities(capabilities.profileScopeCapabilities);
+          setProxyDnsCapabilities(capabilities.proxyDnsCapabilities);
+        }
+      })
+      .catch((error: unknown) => {
+        if (mounted) {
+          console.error('Failed to load UI capability state.', error);
+        }
+      });
     return () => {
       mounted = false;
     };
@@ -333,8 +340,8 @@ export function UiSettings({
         setProxyDnsCapabilities(capabilities.proxyDnsCapabilities);
         setStatus('ready');
       })
-      .catch((err) => {
-        setError(err?.message || String(err));
+      .catch((err: unknown) => {
+        setError(errorMessage(err));
         setStatus('error');
       });
   }, [embedded, loadCapabilityStateOnce, options]);
@@ -469,8 +476,8 @@ export function UiSettings({
         setDraftOptions(draft);
         setStatus('saved');
       })
-      .catch((err) => {
-        setError(err?.message || String(err));
+      .catch((err: unknown) => {
+        setError(errorMessage(err));
         setStatus('error');
       });
   }

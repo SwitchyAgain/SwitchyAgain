@@ -14,11 +14,11 @@ import * as RuleList from './rule_list';
 import * as Ast from './pac_ast';
 import {AttachedCache, Revision} from './utils';
 
-const hasProp = Object.prototype.hasOwnProperty;
+const hasProp = (obj: object, prop: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(obj, prop);
 
 type PacAstNode = Ast.Node;
 
-type ProfileRecord = Profile & Record<string, any>;
+type ProfileRecord = Profile & Record<string, unknown>;
 
 type RuleListFormat = {
   detect?: (text: string) => boolean | undefined;
@@ -40,14 +40,26 @@ function effectiveBypassList(profile: ProfileRecord) {
 }
 
 type ProfileCache = {
-  analyzed?: any;
-  compiled?: any;
+  analyzed?: unknown;
+  compiled?: PacAstNode;
   directReferenceSet?: ReferenceSet;
-  [key: string]: any;
 };
 
+function analyzedRules(cache: ProfileCache): SwitchRule[] {
+  const rules = cache.analyzed;
+  if (Array.isArray(rules)) {
+    return rules as SwitchRule[];
+  }
+  return [];
+}
+
+function proxyProperty(profile: ProfileRecord, prop: string): ProxyServer | undefined {
+  const value = profile[prop];
+  return value != null && typeof value === 'object' ? (value as ProxyServer) : undefined;
+}
+
 type ProfileHandlerObject = {
-  analyze?(this: ProfilesApiType, profile: ProfileRecord): any;
+  analyze?(this: ProfilesApiType, profile: ProfileRecord): unknown;
   compile?(this: ProfilesApiType, profile: ProfileRecord, cache: ProfileCache): PacAstNode;
   create?(this: ProfilesApiType, profile: ProfileRecord): unknown;
   directReferenceSet?(this: ProfilesApiType, profile: ProfileRecord): ReferenceSet;
@@ -55,7 +67,7 @@ type ProfileHandlerObject = {
   inclusive?: boolean;
   match?(this: ProfilesApiType, profile: ProfileRecord, request: PacRequest, cache: ProfileCache): ProfileMatchResult;
   replaceRef?(this: ProfilesApiType, profile: ProfileRecord, fromName: string, toName: string): boolean;
-  update?(this: ProfilesApiType, profile: ProfileRecord, data: any): boolean;
+  update?(this: ProfilesApiType, profile: ProfileRecord, data: string): boolean;
   updateContentTypeHints?(this: ProfilesApiType, profile: ProfileRecord): string[] | undefined;
   updateUrl?(this: ProfilesApiType, profile: ProfileRecord): string | undefined;
 };
@@ -90,14 +102,14 @@ type ProfilesApiType = {
   pacProtocols: Record<string, string>;
   pacResult(proxy?: ProxyServer | null): string;
   parseHostPort(str: string, scheme: string): ProxyServer | undefined;
-  profileNotFound(name: string | ProfileRecord, action?: any): Profile | null;
+  profileNotFound(name: string | ProfileRecord, action?: unknown): Profile | null;
   profileResult(profileName: string | ProfileRecord): PacAstNode;
   referencedBySet(profile: string | ProfileRecord, options: OptionsMap, opt_args?: ReferenceSetOptions): ReferenceSet;
   replaceRef(profile: ProfileRecord, fromName: string, toName: string): boolean;
   ruleListFormats: string[];
   schemes: ProfileScheme[];
   tag(profile: ProfileRecord): unknown;
-  update(profile: ProfileRecord, data: any): boolean;
+  update(profile: ProfileRecord, data: string): boolean;
   updateContentTypeHints(profile: ProfileRecord): string[] | undefined;
   updateRevision(profile: ProfileRecord, revision?: string): string;
   updateUrl(profile: ProfileRecord): string | undefined;
@@ -196,18 +208,16 @@ const ProfilesApi: ProfilesApiType = {
     if (typeof profileName === 'string') {
       const key = ProfilesApi.nameAsKey(profileName);
       return (ProfilesApi.builtinProfiles[key] != null ? ProfilesApi.builtinProfiles[key] : options != null ? options[key] : void 0) as
-        | Profile
-        | undefined;
+        Profile | undefined;
     }
-    return profileName as Profile | undefined;
+    return profileName;
   },
   byKey(key: string | Profile, options?: OptionsMap): Profile | undefined {
     if (typeof key === 'string') {
       return (ProfilesApi.builtinProfiles[key] != null ? ProfilesApi.builtinProfiles[key] : options != null ? options[key] : void 0) as
-        | Profile
-        | undefined;
+        Profile | undefined;
     }
-    return key as Profile | undefined;
+    return key;
   },
   each(options: OptionsMap, callback: (key: string, profile: Profile) => unknown) {
     const charCodePlus = '+'.charCodeAt(0);
@@ -246,16 +256,16 @@ const ProfilesApi: ProfilesApiType = {
     return !!ProfilesApi._handler(profile).inclusive;
   },
   updateUrl(profile: Profile) {
-    const updateUrl = ProfilesApi._handler(profile).updateUrl;
-    return updateUrl != null ? updateUrl.call(ProfilesApi, profile) : void 0;
+    const handler = ProfilesApi._handler(profile);
+    return handler.updateUrl != null ? handler.updateUrl.call(ProfilesApi, profile) : void 0;
   },
   updateContentTypeHints(profile: Profile) {
-    const updateContentTypeHints = ProfilesApi._handler(profile).updateContentTypeHints;
-    return updateContentTypeHints != null ? updateContentTypeHints.call(ProfilesApi, profile) : void 0;
+    const handler = ProfilesApi._handler(profile);
+    return handler.updateContentTypeHints != null ? handler.updateContentTypeHints.call(ProfilesApi, profile) : void 0;
   },
-  update(profile: Profile, data: unknown): boolean {
-    const update = ProfilesApi._handler(profile).update;
-    return update != null ? update.call(ProfilesApi, profile, data) : false;
+  update(profile: Profile, data: string): boolean {
+    const handler = ProfilesApi._handler(profile);
+    return handler.update != null ? handler.update.call(ProfilesApi, profile, data) : false;
   },
   tag(profile: Profile) {
     return ProfilesApi._profileCache.tag(profile);
@@ -269,12 +279,12 @@ const ProfilesApi: ProfilesApiType = {
     } else if (opt_profileType) {
       profile.profileType = opt_profileType;
     }
-    const create = ProfilesApi._handler(profile).create;
-    if (!create) {
+    const handler = ProfilesApi._handler(profile);
+    if (!handler.create) {
       return profile;
     }
-    create.call(ProfilesApi, profile);
-    return profile as Profile;
+    handler.create.call(ProfilesApi, profile);
+    return profile;
   },
   updateRevision(profile: Profile, revision?: string): string {
     if (revision == null) {
@@ -287,14 +297,13 @@ const ProfilesApi: ProfilesApiType = {
       return false;
     }
     const handler = ProfilesApi._handler(profile);
-    const replaceRef = handler.replaceRef;
-    return replaceRef != null ? replaceRef.call(ProfilesApi, profile, fromName, toName) : false;
+    return handler.replaceRef != null ? handler.replaceRef.call(ProfilesApi, profile, fromName, toName) : false;
   },
   analyze(profile: Profile) {
     const cache = ProfilesApi._profileCache.get(profile, {}) as ProfileCache;
     if (!Object.prototype.hasOwnProperty.call(cache, 'analyzed')) {
-      const analyze = ProfilesApi._handler(profile).analyze;
-      const result = analyze != null ? analyze.call(ProfilesApi, profile) : void 0;
+      const handler = ProfilesApi._handler(profile);
+      const result = handler.analyze != null ? handler.analyze.call(ProfilesApi, profile) : void 0;
       cache.analyzed = result;
     }
     return cache;
@@ -311,18 +320,18 @@ const ProfilesApi: ProfilesApiType = {
       return cache.directReferenceSet;
     }
     const handler = ProfilesApi._handler(profile);
-    const directReferenceSet = handler.directReferenceSet;
-    return (cache.directReferenceSet = directReferenceSet != null ? directReferenceSet.call(ProfilesApi, profile) : {});
+    return (cache.directReferenceSet = handler.directReferenceSet != null ? handler.directReferenceSet.call(ProfilesApi, profile) : {});
   },
   profileNotFound(name, action) {
     if (action == null) {
-      throw new Error('Profile ' + name + ' does not exist!');
+      const profileName = typeof name === 'string' ? name : name.name || 'unknown';
+      throw new Error(`Profile ${profileName} does not exist!`);
     }
     if (typeof action === 'function') {
-      action = action(name);
+      action = (action as (profileName: string | ProfileRecord) => unknown)(name);
     }
-    if (typeof action === 'object' && action.profileType) {
-      return action;
+    if (action != null && typeof action === 'object' && 'profileType' in action && typeof action.profileType === 'string') {
+      return action as Profile;
     }
     switch (action) {
       case 'ignore':
@@ -410,9 +419,9 @@ const ProfilesApi: ProfilesApiType = {
     if (opt_profileType == null) {
       opt_profileType = profile.profileType || '';
     }
-    const cache = ProfilesApi.analyze(profile) as ProfileCache;
-    const match = ProfilesApi._handler(opt_profileType).match;
-    return match != null ? match.call(ProfilesApi, profile, request, cache) : void 0;
+    const cache = ProfilesApi.analyze(profile);
+    const handler = ProfilesApi._handler(opt_profileType);
+    return handler.match != null ? handler.match.call(ProfilesApi, profile, request, cache) : void 0;
   },
   compile(profile: Profile, opt_profileType?: string) {
     if (opt_profileType == null) {
@@ -474,7 +483,7 @@ const ProfilesApi: ProfilesApiType = {
               }
             ]);
       },
-      match(profile, request) {
+      match(profile, request): ProfileMatchResult {
         const bypassList = effectiveBypassList(profile);
         if (bypassList.length) {
           for (const cond of bypassList) {
@@ -491,8 +500,8 @@ const ProfilesApi: ProfilesApiType = {
           }
         }
         for (const s of this.schemes) {
-          if (s.scheme === request.scheme && profile[s.prop]) {
-            const proxy = profile[s.prop];
+          const proxy = proxyProperty(profile, s.prop);
+          if (s.scheme === request.scheme && proxy) {
             const authMap = profile.auth;
             const auth =
               proxy?.scheme === 'direct'
@@ -517,7 +526,7 @@ const ProfilesApi: ProfilesApiType = {
         return [this.pacResult(profile.fallbackProxy), '', profile.fallbackProxy, auth];
       },
       compile(profile) {
-        const hasProtocolProxy = this.schemes.some((scheme) => !!scheme.scheme && !!profile[scheme.prop]);
+        const hasProtocolProxy = this.schemes.some((scheme) => !!scheme.scheme && !!proxyProperty(profile, scheme.prop));
         const bypassList = effectiveBypassList(profile);
         if ((!bypassList.length || !profile.fallbackProxy) && !hasProtocolProxy) {
           return Ast.str(this.pacResult(profile.fallbackProxy));
@@ -549,10 +558,11 @@ const ProfilesApi: ProfilesApiType = {
               (() => {
                 const results = [];
                 for (const s of this.schemes) {
-                  if (!(!s.scheme || profile[s.prop])) {
+                  const proxy = proxyProperty(profile, s.prop);
+                  if (!(!s.scheme || proxy)) {
                     continue;
                   }
-                  const ret = [Ast.returnStmt(Ast.str(this.pacResult(profile[s.prop])))];
+                  const ret = [Ast.returnStmt(Ast.str(this.pacResult(proxy)))];
                   if (s.scheme) {
                     results.push(Ast.caseStmt(Ast.str(s.scheme), ret));
                   } else {
@@ -627,8 +637,8 @@ const ProfilesApi: ProfilesApiType = {
         }
         return refs;
       },
-      analyze(profile) {
-        return profile.rules;
+      analyze(profile): SwitchRule[] {
+        return profile.rules || [];
       },
       replaceRef(profile, fromName, toName) {
         let changed = false;
@@ -645,7 +655,7 @@ const ProfilesApi: ProfilesApiType = {
         return changed;
       },
       match(profile, request, cache) {
-        for (const rule of cache.analyzed) {
+        for (const rule of analyzedRules(cache)) {
           if (Conditions.match(rule.condition, request)) {
             return rule;
           }
@@ -653,7 +663,7 @@ const ProfilesApi: ProfilesApiType = {
         return [ProfilesApi.nameAsKey(profile.defaultProfileName || 'direct'), null];
       },
       compile(profile, cache) {
-        const rules = cache.analyzed;
+        const rules = analyzedRules(cache);
         if (rules.length === 0) {
           return this.profileResult(profile.defaultProfileName || 'direct');
         }
@@ -755,7 +765,7 @@ const ProfilesApi: ProfilesApiType = {
           format = null;
         }
         for (const formatName in RuleListFormats) {
-          if (!hasProp.call(RuleListFormats, formatName)) continue;
+          if (!hasProp(RuleListFormats, formatName)) continue;
           const candidate = RuleListFormats[formatName];
           if (!candidate) continue;
           const result = typeof candidate.detect === 'function' ? candidate.detect(data) : void 0;

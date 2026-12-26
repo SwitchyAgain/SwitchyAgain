@@ -37,19 +37,19 @@ class ChromeTabs {
     this._badgeTextColorTab = null;
   }
 
-  ignoreError() {
+  ignoreError = () => {
     chrome.runtime.lastError;
-  }
+  };
 
   watch() {
-    chrome.tabs.onUpdated.addListener(this.onUpdated.bind(this));
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => this.handleTabUpdate(tabId, changeInfo, tab));
     chrome.tabs.onActivated.addListener((info: {tabId: number}) => {
       chrome.tabs.get(info.tabId, (tab: ChromeTab) => {
         if (chrome.runtime.lastError) {
           return;
         }
         if (tab.id != null && Object.prototype.hasOwnProperty.call(this._dirtyTabs, info.tabId)) {
-          return this.onUpdated(tab.id, {}, tab);
+          this.handleTabUpdate(tab.id, {}, tab);
         }
       });
     });
@@ -66,7 +66,7 @@ class ChromeTabs {
         }
         this._dirtyTabs[tab.id] = tab.id;
         if (tab.active) {
-          return this.onUpdated(tab.id, {}, tab);
+          this.handleTabUpdate(tab.id, {}, tab);
         }
       });
     });
@@ -95,6 +95,12 @@ class ChromeTabs {
       return;
     }
     return this.processTab(tab);
+  }
+
+  private handleTabUpdate(tabId: number | undefined, changeInfo: TabChangeInfo, tab: ChromeTab): void {
+    Promise.resolve(this.onUpdated(tabId, changeInfo, tab)).catch((error: unknown) => {
+      console.error('Failed to update tab action.', error);
+    });
   }
 
   processTab(tab: ChromeTab) {
@@ -246,7 +252,7 @@ class ChromeTabs {
         }
         this._dirtyTabs[tab.id] = tab.id;
         if (tab.active) {
-          return this.onUpdated(tab.id, {}, tab);
+          this.handleTabUpdate(tab.id, {}, tab);
         }
       });
     });

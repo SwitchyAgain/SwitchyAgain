@@ -19,7 +19,7 @@ type ExternalOptions = {
 type ExternalAction = 'disable' | 'enable' | 'getOptions';
 
 type ExternalMessage = {
-  action?: ExternalAction | string;
+  action?: ExternalAction | (string & {});
 };
 
 type ExternalResponse =
@@ -68,13 +68,17 @@ class ExternalApi {
       port.onMessage.addListener((msg) => {
         return this.onMessage(msg, port);
       });
-      return port.onDisconnect.addListener(this.reenable.bind(this));
+      return port.onDisconnect.addListener(() => {
+        void this.reenable().catch((error: unknown) => {
+          this.options.log.log('Failed to re-enable the proxy.', error);
+        });
+      });
     });
   }
 
-  reenable() {
+  reenable(): Promise<void> {
     if (!this.disabled) {
-      return;
+      return Promise.resolve();
     }
     this.options.setProxyNotControllable(null);
     const api = chrome.action;
@@ -86,7 +90,7 @@ class ExternalApi {
     this.options.reloadQuickSwitch();
     this.disabled = false;
     this.options.clearBadge();
-    return this.options.applyProfile(this._previousProfileName);
+    return this.options.applyProfile(this._previousProfileName).then(() => undefined);
   }
 
   checkPerm(port: ExternalPort, level: number) {
@@ -114,16 +118,21 @@ class ExternalApi {
         }
         this.disabled = true;
         this._previousProfileName = this.options.currentProfile()?.name || 'system';
-        this.options.applyProfile('system').then(() => {
-          let reason = 'disabled';
-          if (this.knownExts[port.sender.id] >= 32) {
-            reason = 'upgrade';
-          }
-          return this.options.setProxyNotControllable(reason, {
-            text: 'X',
-            color: '#5ab432'
+        this.options
+          .applyProfile('system')
+          .then(() => {
+            let reason = 'disabled';
+            if (this.knownExts[port.sender.id] >= 32) {
+              reason = 'upgrade';
+            }
+            return this.options.setProxyNotControllable(reason, {
+              text: 'X',
+              color: '#5ab432'
+            });
+          })
+          .catch((error: unknown) => {
+            this.options.log.log('Failed to disable the proxy.', error);
           });
-        });
         const api = chrome.action;
         if (typeof api.setPopup === 'function') {
           api.setPopup({
@@ -136,7 +145,9 @@ class ExternalApi {
         });
       }
       case 'enable':
-        this.reenable();
+        void this.reenable().catch((error: unknown) => {
+          this.options.log.log('Failed to re-enable the proxy.', error);
+        });
         return this.post(port, {
           action: 'state',
           state: 'enabled'
@@ -162,7 +173,7 @@ class ExternalApi {
     if (!message || typeof message !== 'object') {
       return {};
     }
-    return message as ExternalMessage;
+    return message;
   }
 
   private post(port: ExternalPort, message: ExternalResponse) {

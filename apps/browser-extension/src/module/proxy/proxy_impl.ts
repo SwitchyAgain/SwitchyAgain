@@ -13,6 +13,18 @@ import type {
 
 const ProxyEngine = ExtensionRuntime.ProxyEngine;
 
+type PacAstNode = {
+  print_to_string(): string;
+};
+
+const Profiles = ProxyEngine.Profiles as {
+  allReferenceSet(profile: ProxyProfile, options: unknown, args: {profileNotFound: (name: string) => ProxyProfile}): Record<string, string>;
+  byName(name: string, options: unknown): ProxyProfile | undefined;
+  create(profile: ProxyProfile): ProxyProfile;
+};
+
+const PacGenerator = ProxyEngine.PacGenerator;
+
 class ProxyImpl {
   features: string[];
   log: ProxyLog;
@@ -39,7 +51,7 @@ class ProxyImpl {
   }
 
   applyProfile(_profile: ProxyProfile, _meta?: ProxyProfile, _options?: unknown): Promise<unknown> {
-    return Promise.reject();
+    return Promise.reject(new Error('Proxy configuration is not supported by this implementation.'));
   }
 
   watchProxyChange(_callback: ProxyChangeWatcher): void | null {
@@ -52,7 +64,7 @@ class ProxyImpl {
 
   private _profileNotFound(name: string) {
     this.log.error(`Profile ${name} not found! Things may go very, very wrong.`);
-    return ProxyEngine.Profiles.create({
+    return Profiles.create({
       name,
       profileType: 'VirtualProfile',
       defaultProfileName: 'direct'
@@ -70,12 +82,12 @@ class ProxyImpl {
         if (!rootProfile) {
           return;
         }
-        const refSet = ProxyEngine.Profiles.allReferenceSet(rootProfile, options, {
+        const refSet = Profiles.allReferenceSet(rootProfile, options, {
           profileNotFound: this._profileNotFound.bind(this)
         });
         for (const key of Object.keys(refSet)) {
           const name = refSet[key];
-          const referencedProfile = ProxyEngine.Profiles.byName(name, options);
+          const referencedProfile = Profiles.byName(name, options);
           if (referencedProfile && referencedProfiles.indexOf(referencedProfile) < 0) {
             referencedProfiles.push(referencedProfile);
           }
@@ -83,19 +95,19 @@ class ProxyImpl {
       };
       addReferencedProfiles(profile);
       for (const profileName of extraProfileNames) {
-        addReferencedProfiles(ProxyEngine.Profiles.byName(profileName, options));
+        addReferencedProfiles(Profiles.byName(profileName, options));
       }
       return this._proxyAuth.setProxies(referencedProfiles);
     });
   }
 
   getProfilePacScript(profile: ProxyProfile, meta: ProxyProfile = profile, options: unknown) {
-    let ast = ProxyEngine.PacGenerator.script(options, profile, {
+    let ast = PacGenerator.script(options, profile, {
       profileNotFound: this._profileNotFound.bind(this)
-    });
-    ast = ProxyEngine.PacGenerator.compress(ast);
-    const script = ProxyEngine.PacGenerator.ascii(ast.print_to_string());
-    let profileName = ProxyEngine.PacGenerator.ascii(JSON.stringify(meta.name));
+    }) as PacAstNode;
+    ast = PacGenerator.compress(ast) as PacAstNode;
+    const script = PacGenerator.ascii(ast.print_to_string());
+    let profileName = PacGenerator.ascii(JSON.stringify(meta.name));
     profileName = profileName.replace(/\*/g, '\\u002a');
     profileName = profileName.replace(/\\/g, '\\u002f');
     const prefix = `/*OmegaProfile*${profileName}*${meta.revision}*/`;

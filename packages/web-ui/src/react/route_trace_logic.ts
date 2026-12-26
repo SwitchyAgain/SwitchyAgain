@@ -20,7 +20,7 @@ export function profileFromExplanation(options: Options | null | undefined, prof
 }
 
 export function formatRequestUrl(url: unknown) {
-  const rawUrl = String(url || '');
+  const rawUrl = typeof url === 'string' ? url : '';
   try {
     const parsed = new URL(rawUrl);
     return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
