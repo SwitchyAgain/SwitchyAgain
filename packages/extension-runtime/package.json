@@ -3,8 +3,8 @@
   "version": "0.0.1",
   "private": true,
   "dependencies": {
-    "jsondiffpatch": "^0.7.6",
-    "limiter": "^3.0.0",
+    "jsondiffpatch": "^0.7.7",
+    "limiter": "^4.1.0",
     "@switchyagain/proxy-engine": "0.0.1"
   },
   "scripts": {

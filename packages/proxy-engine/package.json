@@ -3,8 +3,8 @@
   "version": "0.0.1",
   "private": true,
   "dependencies": {
-    "ip-address": "^10.2.0",
-    "tldts": "^7.4.9"
+    "ip-address": "^10.7.8",
+    "tldts": "^7.6.10"
   },
   "scripts": {
     "build": "npm run clean:dist && npm run build:ts && node ../../scripts/bundle-esbuild.mjs --entry=src/index.ts --outfile=proxy_engine.min.js --global-name=ProxyEngine --target=es2022 --minify",
