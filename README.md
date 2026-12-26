@@ -42,7 +42,7 @@ Changes from SwitchyOmega
 | Diagnostics | Limited routing visibility | Request Lens diagnostics for inspecting route traces, matched profiles, request results, and ignored requests |
 | Backup and restore | Legacy options export and import | Backup format with metadata, legacy import compatibility, and custom backup filenames |
 | Options sync | Browser Sync | Browser Sync + WebDAV Sync |
-| Build tooling | Legacy npm, Browserify, and Bower-era extension build tooling | npm workspaces with TypeScript and esbuild-based bundling |
+| Build tooling | Legacy npm, Browserify, and Bower-era extension build tooling | npm workspaces with TypeScript and Rolldown-based bundling |
 
 ### Browser Feature Support
 

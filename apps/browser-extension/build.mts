@@ -3,7 +3,7 @@ import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ZipArchive} from 'archiver';
-import * as esbuild from 'esbuild';
+import {rolldown} from 'rolldown';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspaceRoot = path.resolve(root, '../..');
@@ -75,19 +75,23 @@ async function copyTree(src: string, dest: string, filter: PathFilter = () => tr
 
 async function writeBundle(dest: string, options: BundleOptions) {
   await ensureDir(dest);
-  await esbuild.build({
-    absWorkingDir: root,
-    alias: options.alias,
-    bundle: true,
-    define: {global: 'globalThis'},
-    entryPoints: [options.entry],
-    format: 'iife',
-    legalComments: 'eof',
-    minify: isRelease && !!options.minify,
-    outfile: dest,
+  const bundle = await rolldown({
+    cwd: root,
+    input: options.entry,
     platform: 'browser',
-    target: 'es2022'
+    resolve: {alias: options.alias},
+    transform: {
+      define: {global: 'globalThis'},
+      target: 'es2026'
+    }
   });
+  await bundle.write({
+    comments: {annotation: false, jsdoc: false, legal: true},
+    file: dest,
+    format: 'iife',
+    minify: isRelease && !!options.minify
+  });
+  await bundle.close();
 }
 
 async function readBrowserEntrypoints() {

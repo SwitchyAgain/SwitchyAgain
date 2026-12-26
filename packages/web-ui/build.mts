@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import * as esbuild from 'esbuild';
+import {rolldown} from 'rolldown';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspaceRoot = path.join(root, '../..');
@@ -60,19 +60,24 @@ async function writeRootReactHtml(dest: string, title: string, script: string, e
 
 async function bundleReactEntries(entries: Record<string, string>) {
   await ensureDir(path.join(root, 'build/react/index.js'));
-  await esbuild.build({
-    bundle: true,
-    chunkNames: 'chunks/[name]-[hash]',
-    entryNames: '[name]',
-    entryPoints: Object.fromEntries(Object.entries(entries).map(([name, entry]) => [name, path.join(root, entry)])),
-    format: 'esm',
-    jsx: 'automatic',
-    minify: true,
-    outdir: path.join(root, 'build/react'),
+  const bundle = await rolldown({
+    cwd: root,
+    input: Object.fromEntries(Object.entries(entries).map(([name, entry]) => [name, path.join(root, entry)])),
     platform: 'browser',
-    splitting: true,
-    target: 'es2022'
+    transform: {
+      jsx: 'react-jsx',
+      target: 'es2026'
+    }
   });
+  await bundle.write({
+    chunkFileNames: 'chunks/[name]-[hash].js',
+    codeSplitting: true,
+    dir: path.join(root, 'build/react'),
+    entryFileNames: '[name].js',
+    format: 'es',
+    minify: true
+  });
+  await bundle.close();
 }
 
 async function listJsFiles(dir: string) {
@@ -93,7 +98,7 @@ async function disableRawHtmlAssignments(dir: string) {
   for (const file of await listJsFiles(dir)) {
     const source = await fs.readFile(file, 'utf8');
     const patched = source.replace(
-      /\b[A-Za-z_$][\w$]*\.innerHTML\s*=\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_$][\w$]*)/g,
+      /\b[A-Za-z_$][\w$]*\.innerHTML\s*=\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|[A-Za-z_$][\w$]*)/g,
       '(()=>{throw Error("innerHTML disabled")})()'
     );
     if (/\.innerHTML\s*=/.test(patched)) {

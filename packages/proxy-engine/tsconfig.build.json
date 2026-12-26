@@ -10,7 +10,7 @@
     "outDir": "build-ts",
     "rootDir": "src",
     "sourceMap": false,
-    "target": "es2022"
+    "target": "es2026"
   },
   "include": [
     "src/**/*.ts",

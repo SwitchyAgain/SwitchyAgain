@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "sourceMap": false,
     "strict": true,
-    "target": "es2022"
+    "target": "es2026"
   },
   "include": [
     "src/js/log_error.ts",

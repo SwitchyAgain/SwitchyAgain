@@ -10,7 +10,7 @@
     "noUnusedLocals": true,
     "skipLibCheck": true,
     "strict": true,
-    "target": "es2022"
+    "target": "es2026"
   },
   "include": [
     "src/react/**/*.ts",

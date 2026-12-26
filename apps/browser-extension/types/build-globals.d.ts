@@ -19,7 +19,6 @@ declare module 'node:fs/promises' {
   export function rm(path: string, options?: any): Promise<void>;
   export function writeFile(path: string, data: string): Promise<void>;
 }
-
 declare module 'node:path' {
   const value: any;
   export default value;
@@ -41,10 +40,4 @@ declare module 'archiver' {
     on(event: string, listener: (...args: any[]) => void): void;
     pipe(output: any): void;
   }
-}
-
-declare module 'esbuild' {
-  const value: any;
-  export default value;
-  export function build(options: any): Promise<void>;
 }

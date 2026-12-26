@@ -1,4 +1,4 @@
-import * as esbuild from 'esbuild';
+import {rolldown} from 'rolldown';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 
@@ -19,7 +19,7 @@ const outfile = args['--outfile'];
 const format = args['--format'] || 'iife';
 const globalName = args['--global-name'];
 const platform = args['--platform'] || 'browser';
-const target = args['--target'] || 'es2022';
+const target = args['--target'] || 'es2026';
 const external = args['--external'] ? args['--external'].split(',').filter(Boolean) : [];
 const alias = Object.fromEntries(
   (args['--alias'] || '')
@@ -37,22 +37,27 @@ const alias = Object.fromEntries(
 
 if (!entry || !outfile || (format === 'iife' && !globalName)) {
   throw new Error(
-    'Usage: node scripts/bundle-esbuild.mjs --entry=<file> --outfile=<file> [--format=cjs|iife] [--global-name=<name>] [--platform=browser|node] [--target=es2022] [--external=a,b] [--alias=a=b,c=d] [--minify]'
+    'Usage: node scripts/bundle-rolldown.mjs --entry=<file> --outfile=<file> [--format=cjs|iife] [--global-name=<name>] [--platform=browser|node] [--target=es2026] [--external=a,b] [--alias=a=b,c=d] [--minify]'
   );
 }
 
-await esbuild.build({
-  absWorkingDir: process.cwd(),
-  alias,
-  bundle: true,
-  define: platform === 'browser' ? {global: 'globalThis'} : {},
-  entryPoints: [path.resolve(entry)],
+const bundle = await rolldown({
+  cwd: process.cwd(),
+  input: path.resolve(entry),
   external,
-  format,
-  globalName,
-  legalComments: 'eof',
-  minify: '--minify' in args,
-  outfile: path.resolve(outfile),
+  resolve: {alias},
   platform,
-  target
+  transform: {
+    define: platform === 'browser' ? {global: 'globalThis'} : {},
+    target
+  }
 });
+
+await bundle.write({
+  comments: {annotation: false, jsdoc: false, legal: true},
+  file: path.resolve(outfile),
+  format,
+  minify: '--minify' in args,
+  name: globalName
+});
+await bundle.close();

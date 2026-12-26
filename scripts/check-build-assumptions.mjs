@@ -4,21 +4,21 @@ import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const tsconfigTargets = [
-  'packages/proxy-engine/tsconfig.build.json',
-  'packages/proxy-engine/tsconfig.json',
-  'packages/proxy-engine/tsconfig.test.json',
-  'packages/extension-runtime/tsconfig.build.json',
-  'packages/extension-runtime/tsconfig.json',
-  'packages/extension-runtime/tsconfig.test.json',
-  'packages/web-ui/tsconfig.react.json',
-  'packages/web-ui/tsconfig.scripts.json',
-  'packages/web-ui/tsconfig.build-script.json',
-  'apps/browser-extension/tsconfig.build.json',
-  'apps/browser-extension/tsconfig.json',
-  'apps/browser-extension/tsconfig.scripts.json',
-  'apps/browser-extension/tsconfig.build-script.json'
-];
+const tsconfigTargets = {
+  'packages/proxy-engine/tsconfig.build.json': 'es2026',
+  'packages/proxy-engine/tsconfig.json': 'es2026',
+  'packages/proxy-engine/tsconfig.test.json': 'es2022',
+  'packages/extension-runtime/tsconfig.build.json': 'es2026',
+  'packages/extension-runtime/tsconfig.json': 'es2026',
+  'packages/extension-runtime/tsconfig.test.json': 'es2022',
+  'packages/web-ui/tsconfig.react.json': 'es2026',
+  'packages/web-ui/tsconfig.scripts.json': 'es2026',
+  'packages/web-ui/tsconfig.build-script.json': 'es2022',
+  'apps/browser-extension/tsconfig.build.json': 'es2026',
+  'apps/browser-extension/tsconfig.json': 'es2026',
+  'apps/browser-extension/tsconfig.scripts.json': 'es2026',
+  'apps/browser-extension/tsconfig.build-script.json': 'es2022'
+};
 
 const failures = [];
 
@@ -50,11 +50,11 @@ function assertEqual(actual, expected, label) {
 }
 
 async function checkTsconfigTargets() {
-  for (const file of tsconfigTargets) {
+  for (const [file, expectedTarget] of Object.entries(tsconfigTargets)) {
     const config = await readJson(file);
     const target = String(config.compilerOptions?.target || '').toLowerCase();
-    if (target !== 'es2022') {
-      fail(`${file}: compilerOptions.target must stay es2022, got ${JSON.stringify(config.compilerOptions?.target)}`);
+    if (target !== expectedTarget) {
+      fail(`${file}: compilerOptions.target must stay ${expectedTarget}, got ${JSON.stringify(config.compilerOptions?.target)}`);
     }
   }
 }
@@ -98,9 +98,9 @@ async function checkLegacyTargets() {
 }
 
 async function checkBundleTargetDefaults() {
-  const script = await readText('scripts/bundle-esbuild.mjs');
-  if (!/const target = args\['--target'\] \|\| 'es2022';/.test(script)) {
-    fail('scripts/bundle-esbuild.mjs: default target must stay es2022');
+  const script = await readText('scripts/bundle-rolldown.mjs');
+  if (!/const target = args\['--target'\] \|\| 'es2026';/.test(script)) {
+    fail('scripts/bundle-rolldown.mjs: default target must stay es2026');
   }
 }
 
