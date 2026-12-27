@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.0
+
+Build tooling modernization and updated browser requirements.
+
+- Raised the minimum supported Chrome version to 143.
+- Replaced esbuild with Rolldown and raised the JavaScript output target to
+  ES2026.
+- Updated development tooling and lint configuration.
+
 ## v1.5.0
 
 Page and site profile scopes, runtime reliability, and platform cleanup.
